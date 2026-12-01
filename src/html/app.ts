@@ -202,22 +202,10 @@ function testCaseToMarkdown(tc: TestCase, headingLevel = 3, run: (RunState & { i
   return lines.join("\n");
 }
 
-function premiseHeadings(tc: TestCase, previous?: TestCase): { text: string; depth: number }[] {
-  const values = tc.preconditions ?? [];
-  const before = previous?.preconditions ?? [];
-  let shared = 0;
-  while (shared < values.length && shared < before.length && JSON.stringify(values[shared]) === JSON.stringify(before[shared])) shared++;
-  if (values.length < before.length && shared === values.length) shared = Math.max(0, shared - 1);
-  return values.slice(shared).map((value, i) => ({ text: preconditionText(value), depth: shared + i }));
-}
-
 /** Renders every test case in a section as a single Markdown document */
 function categoryToMarkdown(category: string, testCases: TestCase[], headingLevel = 2): string {
   const lines = [`${"#".repeat(headingLevel)} ${t("md.section", { name: category })}`, ""];
-  testCases.forEach((tc, i) => {
-    for (const premise of premiseHeadings(tc, testCases[i - 1])) lines.push(`${"#".repeat(Math.min(6, headingLevel + 1 + premise.depth))} ${premise.text}`, "");
-    lines.push(testCaseToMarkdown({ ...tc, preconditions: [] }, Math.min(6, headingLevel + 1 + (tc.preconditions?.length ?? 0))), "---", "");
-  });
+  for (const tc of testCases) lines.push(testCaseToMarkdown(tc, headingLevel + 1), "---", "");
   return lines.join("\n");
 }
 
@@ -1795,7 +1783,7 @@ function CategorySection({
         </div>
       </div>
       ${showIndex ? html`<${SectionIndex} testCases=${testCases} />` : null}
-      ${testCases.map((tc, i) => html`${premiseHeadings(tc, testCases[i - 1]).map((premise) => html`<div class="premise-heading" role="heading" aria-level=${Math.min(6, premise.depth + 4)} style=${`padding-inline-start: ${premise.depth + 1}rem`}>${premise.text}</div>`)}<${TestCaseCard} key=${tc._tcId} tc=${tc} level=${level + 1} />`)}
+      ${testCases.map((tc) => html`<${TestCaseCard} key=${tc._tcId} tc=${tc} level=${level + 1} />`)}
     </section>
   `;
 }
@@ -2389,7 +2377,6 @@ function ScopeTable({
                   </tr>
                 </tbody>`
               : null}
-            ${premiseHeadings(row.tc, i > 0 && rows[i - 1].keys.category === row.keys.category ? rows[i - 1].tc : undefined).map((premise) => html`<tbody><tr class="scope-group"><th colspan=${span}><div class="premise-heading" role="heading" aria-level=${Math.min(6, premise.depth + 4)} style=${`padding-inline-start: ${premise.depth + 1}rem`}>${premise.text}</div></th></tr></tbody>`)}
             ${plan
               ? html`<tbody key=${row.tcId} class=${"case" + (open ? " case-open" : "")}>
                   <${IndexRow} ...${rowProps} result=${undefined} />

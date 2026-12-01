@@ -32,7 +32,6 @@ const DARK_THEME_VARS = `
 `;
 
 export const STYLES = `
-.premise-heading { padding-block: .5rem; font-weight: 600; background: var(--bg-subtle); }
 /* Statistics: counts that lead to the list they count */
 .stats-link { text-decoration: none; }
 .stats-page { display: flex; flex-direction: column; gap: 24px; padding: 8px 0 32px; }
