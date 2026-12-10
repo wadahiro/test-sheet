@@ -279,8 +279,9 @@ export async function generateHtml(suites: TestSuiteTestCases[], options: Genera
 <script type="module">
 window.__SUITES__ = JSON.parse(document.getElementById("test-case-data").textContent);
 window.__LOCALES__ = JSON.parse(document.getElementById("locale-data").textContent);
-window.__SOURCE_FILES__ = JSON.parse(document.getElementById("source-files").textContent);
-window.__SOURCE_SYMBOLS__ = JSON.parse(document.getElementById("source-symbols").textContent);
+// Looked up by arbitrary identifiers, so a plain object would answer "toString" with Object.prototype's function
+window.__SOURCE_FILES__ = Object.assign(Object.create(null), JSON.parse(document.getElementById("source-files").textContent));
+window.__SOURCE_SYMBOLS__ = Object.assign(Object.create(null), JSON.parse(document.getElementById("source-symbols").textContent));
 window.__LIVE_RELOAD__ = ${liveReload};
 ${bundledJs}
 </script>
