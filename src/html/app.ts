@@ -1263,17 +1263,37 @@ const localNames = (source: { code: string; path: string; startLine: number }): 
 /** A name can be followed where its file is in the page and the browser can unpack it */
 const canFollow = (): boolean => typeof DecompressionStream !== "undefined" && window.__SOURCE_SYMBOLS__ !== undefined;
 
+/**
+ * Lines of a test body that state what is checked: an assertion call, or a matcher after a value. Matched by
+ * name, as the rest of the source reading is, so a home-grown assertion helper with another name is missed;
+ * text inside a string or a comment never counts.
+ */
+const ASSERTION = /\b(?:assert[A-Z]\w*|assertThat|assertThrows|assertSoftly|expect\w*|verify\w*|should[A-Z]\w*|shouldBe|shouldNotBe|shouldThrow\w*)\b/;
+
+function assertionLines(code: string): number[] {
+  return code.split("\n").flatMap((line, index) => {
+    const text = line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""').trim();
+    if (text.startsWith("//") || text.startsWith("*") || text.startsWith("/*")) return [];
+    return ASSERTION.test(text.replace(/\/\/.*$/, "")) ? [index] : [];
+  });
+}
+
+const ASSERT_MARK = "\uE001";
+
 /** Marks, in code, where a hint is drawn: a private-use pair that highlighting and linking leave as text */
 const HINT_MARK = "\uE000";
 const HINT_BASE = 0xe100;
 
 /** `hints[i].at` is the offset after which the value `hints[i].value` is drawn, as an editor does for a variable it can resolve */
-function HighlightedCode({ code, file, linked, hints = [] }: { code: string; file: string; linked?: (name: string, member: boolean) => boolean; hints?: { at: number; value: string }[] }) {
-  const marked = [...hints].sort((a, b) => b.at - a.at).reduce((text, hint) => text.slice(0, hint.at) + HINT_MARK + String.fromCharCode(HINT_BASE + hints.indexOf(hint)) + text.slice(hint.at), code);
+function HighlightedCode({ code, file, linked, hints = [], asserted = [] }: { code: string; file: string; linked?: (name: string, member: boolean) => boolean; hints?: { at: number; value: string }[]; asserted?: number[] }) {
+  const hinted = [...hints].sort((a, b) => b.at - a.at).reduce((text, hint) => text.slice(0, hint.at) + HINT_MARK + String.fromCharCode(HINT_BASE + hints.indexOf(hint)) + text.slice(hint.at), code);
+  // Line marks go in after the hints: the hints' offsets are positions in the code as given
+  const marked = asserted.length === 0 ? hinted : hinted.split("\n").map((line, index) => (asserted.includes(index) ? ASSERT_MARK + line : line)).join("\n");
   const colored = highlightHtml(marked, file);
-  if (colored === null && hints.length === 0) return html`<code>${code}</code>`;
+  if (colored === null && hints.length === 0 && asserted.length === 0) return html`<code>${code}</code>`;
   const body = colored === null ? escapeHtmlText(marked) : linked ? linkifyHtml(colored, linked, t("source.goToDefinition")) : colored;
-  const drawn = body.replace(new RegExp(`${HINT_MARK}([\\uE100-\\uF8FF])`, "g"), (_, mark: string) => `<span class="value-hint" data-value="${escapeHtmlText(hints[mark.charCodeAt(0) - HINT_BASE].value).replace(/"/g, "&quot;")}" aria-hidden="true"></span>`);
+  const label = t("source.assertion");
+  const drawn = body.replaceAll(ASSERT_MARK, `<span class="assert-mark" role="img" aria-label="${escapeHtmlText(label)}" title="${escapeHtmlText(label)}"></span>`).replace(new RegExp(`${HINT_MARK}([\\uE100-\\uF8FF])`, "g"), (_, mark: string) => `<span class="value-hint" data-value="${escapeHtmlText(hints[mark.charCodeAt(0) - HINT_BASE].value).replace(/"/g, "&quot;")}" aria-hidden="true"></span>`);
   return html`<code dangerouslySetInnerHTML=${{ __html: drawn }} />`;
 }
 
@@ -1547,6 +1567,7 @@ function CaseSources({ sources }: { sources: SourceSnippet[] }) {
               : null}
             ${source.containers?.length ? html`<div class="source-containers">${source.containers.flatMap((container, i) => [i > 0 ? " › " : null, html`<span key=${i} title=${"call" in container ? container.call : undefined}>${containerText(container)}</span>`])}</div>` : null}
             <pre
+              class=${assertionLines(source.code).length > 0 ? "has-asserts" : undefined}
               onClick=${(e: Event) => {
                 const name = refAt(e);
                 if (name) followFrom(name, source.path);
@@ -1558,7 +1579,7 @@ function CaseSources({ sources }: { sources: SourceSnippet[] }) {
                   followFrom(name, source.path);
                 }
               }}
-            ><${HighlightedCode} code=${source.code} file=${source.file} hints=${valueHints(source)} linked=${(name: string, member: boolean) => (member || !localNames(source).has(name)) && followable(name, source.path, -1)} /></pre>
+            ><${HighlightedCode} code=${source.code} file=${source.file} hints=${valueHints(source)} asserted=${assertionLines(source.code)} linked=${(name: string, member: boolean) => (member || !localNames(source).has(name)) && followable(name, source.path, -1)} /></pre>
           </figure>`
         )}
   </section>`;

@@ -216,6 +216,7 @@ export const en = {
   "source.back": "Back",
   "source.otherDefinitions": "Other definitions of {name}",
   "source.candidate": "{path}:{line}",
+  "source.assertion": "Assertion: a line that states what is checked",
   "source.row": "This case's data",
   "source.viewRow": "View data row",
   "source.viewFile": "View whole file",

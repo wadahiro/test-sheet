@@ -1831,6 +1831,11 @@ a.link-btn { text-decoration: none; }
   font-size: 0.9em;
   user-select: none;
 }
+/* A gutter mark for each line that checks something; a glyph, so colour alone does not carry it. It sits in the pre's left padding so the code's own indentation is untouched */
+.source-snippet pre.has-asserts { position: relative; padding-left: 26px; }
+/* Zero width and inline-block, not absolute: an absolutely placed element is block level, and a selection would then copy a line break after it */
+.assert-mark { position: relative; display: inline-block; width: 0; height: 1.4em; vertical-align: top; overflow: visible; user-select: none; }
+.assert-mark::before { content: "✓"; position: absolute; top: 0; left: -18px; width: 14px; line-height: 1.4; color: var(--accent); font-family: system-ui, sans-serif; font-weight: 700; text-align: center; }
 .source-row pre + pre { margin-top: 2px; }
 .source-snippet pre code { background: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hljs-keyword, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-selector-tag { color: var(--syn-keyword); }
