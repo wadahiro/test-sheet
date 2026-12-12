@@ -2618,6 +2618,7 @@ function ScopeTable({
                     <tr class="scope-group scope-subgroup">
                       <th colspan=${span}>
                         <span>${entry.groupName}</span>
+                        ${shown >= entry.total ? html`<span class="scope-subgroup-count">${tn("scope.count", entry.total, { count: entry.total })}</span>` : null}
                         ${shown < entry.total
                           ? html`<span class="scope-subgroup-count">${t("entry.shown", { shown, total: entry.total })}</span>
                               <button class="link-btn" aria-pressed=${whole} onClick=${() => setRevealed((current) => { const next = new Set(current); if (!next.delete(group)) next.add(group); return next; })}>${whole ? t("entry.hideRest") : t("entry.showRest")}</button>`
@@ -2628,7 +2629,7 @@ function ScopeTable({
                 })()
               : null}
             ${plan
-              ? html`<tbody key=${row.tcId} class=${"case" + (open ? " case-open" : "")}>
+              ? html`<tbody key=${row.tcId} class=${"case" + (open ? " case-open" : "") + (group !== null ? " case-grouped" : "")}>
                   <${IndexRow} ...${rowProps} result=${undefined} />
                   ${open
                     ? html`<tr class="row-detail">
@@ -2641,8 +2642,8 @@ function ScopeTable({
                     : null}
                 </tbody>`
               : open
-                ? html`<${OpenCase} key=${row.tcId} ...${rowProps} span=${span} fallback=${progress ? (progress.get(row.tcId) ?? null) : undefined} />`
-                : html`<tbody key=${row.tcId} class=${"case" + (rest ? " case-rest" : "")} id=${testCaseAnchorId(row.tcId)}>
+                ? html`<${OpenCase} key=${row.tcId} ...${rowProps} grouped=${group !== null} span=${span} fallback=${progress ? (progress.get(row.tcId) ?? null) : undefined} />`
+                : html`<tbody key=${row.tcId} class=${"case" + (rest ? " case-rest" : "") + (group !== null ? " case-grouped" : "")} id=${testCaseAnchorId(row.tcId)}>
                     <${IndexRow} ...${rowProps} result=${progress ? (progress.get(row.tcId) ?? null) : undefined} sticky=${true} />
                   </tbody>`}
           `;
@@ -2664,7 +2665,9 @@ function OpenCase({
   expand,
   span,
   fallback,
+  grouped,
 }: {
+  grouped: boolean;
   row: OverviewRow;
   onTag: (tag: string) => void;
   query: string;
@@ -2680,7 +2683,7 @@ function OpenCase({
     ? { outcome: caseOutcome(run.results), marked: run.results.filter((result) => result !== "").length, total: run.results.length }
     : fallback;
   return html`
-    <tbody class="case case-open" id=${testCaseAnchorId(row.tc._tcId)}>
+    <tbody class=${"case case-open" + (grouped ? " case-grouped" : "")} id=${testCaseAnchorId(row.tc._tcId)}>
       <${IndexRow}
         row=${row}
         onTag=${onTag}

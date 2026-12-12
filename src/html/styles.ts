@@ -1359,6 +1359,10 @@ a.link-btn { text-decoration: none; }
 
 /* One step in from a section's heading; the same grey, since a tint of its own would read as a state */
 .scope-table .scope-subgroup th { padding-left: 24px; font-weight: 500; }
+/* A rail from the group's heading down through its cases, and a step in for the ID: a case after the last one, written by hand, is then plainly outside it. The open case keeps its accent bar. */
+.scope-table .scope-subgroup th { box-shadow: inset 3px 0 0 var(--border-strong); }
+.scope-table .case-grouped:not(.case-open) > .overview-row > td:first-child { padding-left: 24px; box-shadow: inset 3px 0 0 var(--border-strong); }
+.scope-table .case-grouped.case-open > .overview-row > td:first-child { padding-left: 24px; }
 .scope-subgroup-count { margin-left: 12px; font-weight: 400; }
 .scope-subgroup .link-btn { margin-left: 8px; }
 /* Set apart by a hatch like an inactive case's and muted text; opacity would take the text under its contrast ratio */
@@ -1431,6 +1435,8 @@ a.link-btn { text-decoration: none; }
   .case-open > .overview-row > td { background: none; }
   .case-open > .overview-row > td:first-child { box-shadow: none; }
   .case-open > .overview-row { box-shadow: inset 3px 0 0 var(--accent); }
+  .scope-table .case-grouped:not(.case-open) > .overview-row > td:first-child { padding-left: 0; box-shadow: none; }
+  .scope-table .case-grouped:not(.case-open) > .overview-row { padding-left: 12px; box-shadow: inset 3px 0 0 var(--border-strong); }
   .scope-table > tbody > tr.row-detail { border-bottom: 1px solid var(--border); }
   .plan-table .overview-row {
     grid-template-columns: max-content max-content auto auto 1fr;
