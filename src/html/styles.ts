@@ -1845,6 +1845,11 @@ a.link-btn { text-decoration: none; }
 .source-helper { margin: 6px 0 0; }
 .source-helper figcaption { margin-bottom: 2px; }
 .source-helper pre { margin: 0; }
+/* The build's result for the test, apart from the tester's own marks: a glyph and a word, never colour alone */
+.last-run { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin: 4px 0 0; font-size: 0.85rem; }
+.last-run-label { color: var(--fg-muted); font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.last-run-status { font-weight: 600; }
+.last-run-message { max-width: 60ch; overflow: hidden; color: var(--fg-muted); text-overflow: ellipsis; white-space: nowrap; }
 .source-row pre + pre { margin-top: 2px; }
 .source-snippet pre code { background: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hljs-keyword, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-selector-tag { color: var(--syn-keyword); }

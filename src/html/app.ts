@@ -67,7 +67,13 @@ interface TestCase {
   mentionedIn?: string[];
   /** Present on a case expanded from `parameterized_tests` */
   pattern?: PatternOrigin;
+  /** How the automated test last ran, from the reports `--results` read; "none" when none of them carried the case */
+  lastRun?: LastRun;
 }
+
+type LastRun =
+  | { status: "none" }
+  | { status: "passed" | "failed" | "skipped"; tests: number; failed: number; skipped: number; ran: string; message?: string };
 
 interface PatternOrigin {
   /** Shared by the patterns of one entry */
@@ -1218,7 +1224,7 @@ function CaseBody({ tc, run, tags = true }: { tc: TestCase; run: CaseRun | null;
         : null}
       <${Handoff} tc=${tc} />
       <${StepsTable} tcId=${tc._tcId} steps=${tc.steps} run=${run} />
-      ${tc.sources ? html`<${CaseSources} sources=${tc.sources} />` : null}
+      ${tc.sources ? html`<${CaseSources} sources=${tc.sources} lastRun=${tc.lastRun} />` : null}
       ${tc.notesHtml
         ? html`<aside class="notes">
             <h5 class="eyebrow">${t("case.note")}</h5>
@@ -1582,7 +1588,23 @@ function CalledHelpers({ source }: { source: SourceSnippet }) {
   </details>`;
 }
 
-function CaseSources({ sources }: { sources: SourceSnippet[] }) {
+const RUN_GLYPH = { passed: "✓", failed: "✗", skipped: "–", none: "?" } as const;
+
+/**
+ * How the test last ran, said with its word and time. It is the build's result, not the tester's marks, so it
+ * has its own wording; the time is shown because an old report read as the latest would mislead.
+ */
+function LastRunLine({ run }: { run: LastRun }) {
+  const label = t(`lastRun.${run.status}` as MessageKey);
+  return html`<p class=${`last-run last-run-${run.status}`}>
+    <span class="last-run-label">${t("lastRun.title")}</span>
+    <span class="last-run-status"><span aria-hidden="true">${RUN_GLYPH[run.status]}</span> ${label}</span>
+    ${run.status === "none" ? html`<span>${t("lastRun.noneNote")}</span>` : html`<span>${tn("lastRun.when", run.tests, { when: new Date(run.ran).toLocaleString(formattingLocale()) })}</span>`}
+    ${run.status === "failed" && run.message ? html`<span class="last-run-message" title=${run.message}>${run.message}</span>` : null}
+  </p>`;
+}
+
+function CaseSources({ sources, lastRun }: { sources: SourceSnippet[]; lastRun?: LastRun }) {
   const [viewing, setViewing] = useState<SourceView | null>(null);
   useSourceViewer(viewing, () => setViewing(null));
   const followFrom = (name: string, fromPath: string) => {
@@ -1602,6 +1624,7 @@ function CaseSources({ sources }: { sources: SourceSnippet[] }) {
   };
   return html`<section class="case-sources">
     <h5 class="eyebrow">${t("case.source")}</h5>
+    ${lastRun ? html`<${LastRunLine} run=${lastRun} />` : null}
     ${sources.length === 0
       ? html`<p class="source-missing">${t("case.sourceMissing")}</p>`
       : sources.map(

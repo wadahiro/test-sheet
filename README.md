@@ -301,6 +301,24 @@ test code, a `semi` case without `automation_note`, a missing guide file or a ba
 bun run src/cli.ts ./tests --tests ../app/src/test --out test-cases.html --strict
 ```
 
+### How the tests last ran (`--results`)
+
+`--results <dir|glob>` (repeatable, relative to the working directory) reads JUnit-style XML reports, which Gradle,
+Maven and Kotest write (`build/test-results/test/TEST-*.xml`), and shows in each automated case how its test last
+ran: **Passed**, **Failed** (with the first failure's message), **Skipped**, or **No result** when no report carried
+the case. The case is found the way test code is: its ID in the name of a test result, so
+`@DisplayName("LOGIN-001 …")`, `test("LOGIN-001: …")` and a data-driven name that holds the ID all match. A case with
+several results (one per row of data) is Failed if any failed and Skipped only if all were.
+
+```bash
+bun run src/cli.ts ./tests --tests ../app/src/test --results ../app/build/test-results --out test-cases.html
+```
+
+The time shown is the suite's own `timestamp` (the report file's modification time when it has none), so an old
+report is not mistaken for a fresh one. This is the build's result, separate from the marks a tester records in a
+run. A result is only found when the ID is in the test's name: a test result named after its method alone
+(`rejectsWeak()`) has nothing to match.
+
 ### Checks a case no longer makes (`covered_by`, `dropped`)
 
 When a case is cut down in a refactor, say where each check you removed is made now, or why it is

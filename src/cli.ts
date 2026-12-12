@@ -20,6 +20,7 @@ import { loadAllTestSuites, loadLayers, type LayersScope } from "./testCases";
 import { generateHtml } from "./html/generate";
 import type { LocaleDefinition } from "./html/i18n";
 import { loadLocaleFile, localeTemplate } from "./locales";
+import { buildResultIndex } from "./testResults";
 import { buildSourceIndex, testRoots } from "./testSources";
 import { parseAutolinkRules, type AutolinkRule } from "./autolinks";
 import { warn, warningCount } from "./warnings";
@@ -32,6 +33,7 @@ interface CliArgs {
   localeFiles: string[];
   autolinks: AutolinkRule[];
   tests: string[];
+  results: string[];
   layersFile?: string;
   layersScope: LayersScope;
   strict: boolean;
@@ -45,6 +47,7 @@ function parseArgs(argv: string[]): CliArgs {
   const localeFiles: string[] = [];
   const autolinks: AutolinkRule[] = [];
   const tests: string[] = [];
+  const results: string[] = [];
   let strict = false;
   let layersFile: string | undefined;
   let layersScope: LayersScope = "all";
@@ -83,6 +86,13 @@ function parseArgs(argv: string[]): CliArgs {
         process.exit(1);
       }
       tests.push(pattern);
+    } else if (argv[i] === "--results") {
+      const pattern = argv[++i];
+      if (!pattern) {
+        console.error("Error: --results requires a directory or glob");
+        process.exit(1);
+      }
+      results.push(pattern);
     } else if (argv[i] === "--layers-scope") {
       const scope = argv[++i];
       if (scope !== "all" && scope !== "declared") throw new Error("--layers-scope requires all or declared");
@@ -117,6 +127,8 @@ Options:
   --tests <dir|glob>     Search these files (relative to the working directory) for each automated
                          case's ID and show the test method around it in the case. An ID only in a
                          comment is a mention, not a test. Repeatable.
+  --results <dir|glob>   Read JUnit-style XML reports (Gradle, Maven, Kotest) and show how each case's
+                         test last ran, found by the case ID in the test's name. Repeatable.
   --layers-scope <all|declared>
                          Check all suites (default), or only suites with metadata.layers.
   --layers <file>        Declare project layers in a YAML mapping; suite declarations override fields.
@@ -131,6 +143,7 @@ Examples:
   bun run src/cli.ts ./tests --out test-cases.html
   bun run src/cli.ts ./tests --exclude "**/_template/**"
   bun run src/cli.ts ./tests --tests ../app/src/test --out test-cases.html --strict
+  bun run src/cli.ts ./tests --tests ../app/src/test --results ../app/build/test-results --out test-cases.html
 `);
       process.exit(0);
     } else {
@@ -143,7 +156,7 @@ Examples:
     process.exit(1);
   }
 
-  return { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, strict, layersFile, layersScope };
+  return { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, strict, layersFile, layersScope };
 }
 
 async function loadLocales(files: string[]): Promise<LocaleDefinition[]> {
@@ -162,6 +175,7 @@ interface RenderConfig {
   locales: LocaleDefinition[];
   autolinks: AutolinkRule[];
   tests: string[];
+  results: string[];
   layersFile?: string;
   layersScope: LayersScope;
 }
@@ -171,7 +185,8 @@ async function render(config: RenderConfig, liveReload: boolean): Promise<{ html
   const suites = await loadAllTestSuites(config.rootDir, config.exclude, config.layersFile ? loadLayers(config.layersFile) : undefined, config.layersScope);
   const ids = suites.flatMap((suite) => suite.testCases.map((tc) => tc._tcId ?? "")).filter(Boolean);
   const sources = config.tests.length > 0 ? await buildSourceIndex(config.tests, ids) : undefined;
-  const html = await generateHtml(suites, { liveReload, locales: config.locales, autolinks: config.autolinks, sources });
+  const results = config.results.length > 0 ? await buildResultIndex(config.results, ids) : undefined;
+  const html = await generateHtml(suites, { liveReload, locales: config.locales, autolinks: config.autolinks, sources, results });
   return { html };
 }
 
@@ -252,7 +267,7 @@ function serve(config: RenderConfig, port: number) {
     console.error(`Warning: could not watch directory: ${rootDir}`, err);
   }
   // The test code lies outside the scan root, so its directories are watched on their own
-  for (const dir of testRoots(config.tests)) {
+  for (const dir of [...testRoots(config.tests), ...testRoots(config.results)]) {
     try {
       watch(dir, { recursive: true }, notify);
     } catch (err) {
@@ -275,8 +290,8 @@ function serve(config: RenderConfig, port: number) {
 }
 
 async function main() {
-  const { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, strict, layersFile, layersScope } = parseArgs(process.argv.slice(2));
-  const config: RenderConfig = { rootDir, exclude, locales: await loadLocales(localeFiles), autolinks, tests, layersFile, layersScope };
+  const { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, strict, layersFile, layersScope } = parseArgs(process.argv.slice(2));
+  const config: RenderConfig = { rootDir, exclude, locales: await loadLocales(localeFiles), autolinks, tests, results, layersFile, layersScope };
 
   if (outFile) {
     await generateStatic(config, outFile, strict);

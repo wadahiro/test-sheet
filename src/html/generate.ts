@@ -11,6 +11,7 @@ import { createCaseMarkdown } from "./caseMarkdown";
 import { formatTestData } from "./caseFormat";
 import type { LocaleDefinition } from "./i18n";
 import type { SourceIndex, SourceSnippet } from "../testSources";
+import type { ResultIndex, RunResult } from "../testResults";
 import { autolinkExtension, caseReferenceRule, type AutolinkRule } from "../autolinks";
 import { warn } from "../warnings";
 import { checkCoverage } from "../coverage";
@@ -174,7 +175,18 @@ async function renderPattern(pattern: NonNullable<TestSuiteTestCases["testCases"
   return { ...pattern, values, valuesHtml };
 }
 
-async function renderTestCase(tc: TestSuiteTestCases["testCases"][number] & { layerLabel?: string; layerDescription?: string }, { notes: notesMarked, step: stepMarked }: CaseRenderers, sources: SourceIndex | undefined) {
+/**
+ * How the case's test last ran. A case that is automated or semi and has no result in the reports gets "none",
+ * so a missing result is said rather than left looking like a pass; a manual case only gets one it was found with.
+ */
+function lastRunOf(tc: TestSuiteTestCases["testCases"][number], results: ResultIndex | undefined): { lastRun?: RunResult | { status: "none" } } {
+  if (!results) return {};
+  const found = results.resultFor(tc._tcId ?? "");
+  if (found) return { lastRun: found };
+  return tc.automation === "automated" || tc.automation === "semi" ? { lastRun: { status: "none" } } : {};
+}
+
+async function renderTestCase(tc: TestSuiteTestCases["testCases"][number] & { layerLabel?: string; layerDescription?: string }, { notes: notesMarked, step: stepMarked }: CaseRenderers, sources: SourceIndex | undefined, results?: ResultIndex) {
   const testDataHtml = await renderTestData(tc.test_data, notesMarked);
   return {
     ...tc,
@@ -189,6 +201,7 @@ async function renderTestCase(tc: TestSuiteTestCases["testCases"][number] & { la
     ...(tc.notes ? { notesHtml: await notesMarked.parse(tc.notes) } : {}),
     ...(tc.automation_note ? { automationNoteHtml: await notesMarked.parse(tc.automation_note) } : {}),
     ...(testDataHtml ? { testDataHtml } : {}),
+    ...lastRunOf(tc, results),
     ...(tc.pattern ? { pattern: await renderPattern(tc.pattern, stepMarked) } : {}),
   };
 }
@@ -202,6 +215,8 @@ export interface GenerateHtmlOptions {
   autolinks?: AutolinkRule[];
   /** Test code to search for each automated case's ID; see src/testSources.ts */
   sources?: SourceIndex;
+  /** Reports of how the tests last ran; see src/testResults.ts */
+  results?: ResultIndex;
 }
 
 /** JSON inside a <script> block ends at the first "</script>", whatever string it sits in */
@@ -210,7 +225,7 @@ function jsonForScript(value: unknown): string {
 }
 
 export async function generateHtml(suites: TestSuiteTestCases[], options: GenerateHtmlOptions = {}): Promise<string> {
-  const { liveReload = false, locales = [], autolinks: globalAutolinks = [], sources } = options;
+  const { liveReload = false, locales = [], autolinks: globalAutolinks = [], sources, results } = options;
   const bundledJs = await bundleApp();
   // Across every suite, since a case may point at one in another suite
   checkCoverage(suites.flatMap((suite) => suite.testCases), sources);
@@ -244,7 +259,7 @@ export async function generateHtml(suites: TestSuiteTestCases[], options: Genera
         layers: suite.metadata.layers,
         typeName: suite.metadata.type_name,
         idPrefix,
-        testCases: await Promise.all(suite.testCases.map((tc) => renderTestCase({ ...tc, layerLabel: tc.layer ? suite.metadata.layers?.[tc.layer]?.label ?? tc.layer : undefined, layerDescription: tc.layer ? suite.metadata.layers?.[tc.layer]?.description : undefined }, renderers, sources))),
+        testCases: await Promise.all(suite.testCases.map((tc) => renderTestCase({ ...tc, layerLabel: tc.layer ? suite.metadata.layers?.[tc.layer]?.label ?? tc.layer : undefined, layerDescription: tc.layer ? suite.metadata.layers?.[tc.layer]?.description : undefined }, renderers, sources, results))),
         guideHtml,
         guideHeadings,
         /** Raw Markdown, carried alongside the rendered HTML purely so search can match it */
