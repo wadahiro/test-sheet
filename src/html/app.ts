@@ -2076,10 +2076,16 @@ interface OverviewRow {
 
 /** The row's labels from `depth` down, without repeating a name a folded feature and suite share */
 function labelPath(row: OverviewRow, depth: number): string {
-  return OVERVIEW_LEVELS.slice(depth)
+  const { parents, leaf } = labelParts(row, depth);
+  return [...parents, leaf].join(" › ");
+}
+
+/** The same path split into the levels above and the last one, which a heading sets in strong type */
+function labelParts(row: OverviewRow, depth: number): { parents: string[]; leaf: string } {
+  const labels = OVERVIEW_LEVELS.slice(depth)
     .map((level) => row.labels[level])
-    .filter((label, i, all) => i === 0 || label !== all[i - 1])
-    .join(" › ");
+    .filter((label, i, all) => i === 0 || label !== all[i - 1]);
+  return { parents: labels.slice(0, -1), leaf: labels.at(-1) ?? "" };
 }
 
 /** Flattens every test suite into one row per test case, in document order. */
@@ -2522,7 +2528,7 @@ function scopeColumnSizes(result: boolean): string {
 }
 
 /** How tall the pinned group heading is; the stylesheet sizes it from the same number (--scope-pin-size) */
-const PIN_HEIGHT = 32;
+const PIN_HEIGHT = 36;
 
 function ScopeTable({
   rows,
@@ -2557,7 +2563,7 @@ function ScopeTable({
     if (row?.tc.pattern) setRevealed((current) => new Set(current).add(`${row.keys.category}\u0000${row.tc.pattern!.group}`));
   };
   const slotRef = useRef<HTMLDivElement>(null);
-  const [pins, setPins] = useState<{ kind: "section" | "group"; name: string; count: string }[]>([]);
+  const [pins, setPins] = useState<{ kind: "section" | "group"; name: string; parent?: string; count: string }[]>([]);
   useEffect(() => {
     const slot = slotRef.current;
     const table = slot?.nextElementSibling;
@@ -2566,7 +2572,7 @@ function ScopeTable({
     const measure = () => {
       frame = 0;
       let line = parseFloat(getComputedStyle(slot).top);
-      const found: { kind: "section" | "group"; name: string; count: string }[] = [];
+      const found: { kind: "section" | "group"; name: string; parent?: string; count: string }[] = [];
       const bottomOf = (element: Element | undefined | null, fallback: number) => element?.getBoundingClientRect().bottom ?? fallback;
       const tableEnd = table.getBoundingClientRect().bottom;
       const sections = [...table.querySelectorAll<HTMLElement>("tr.scope-group:not(.scope-subgroup)")];
@@ -2578,7 +2584,7 @@ function ScopeTable({
         sectionEnd = i + 1 < sections.length ? sections[i + 1].getBoundingClientRect().top : tableEnd;
       });
       if (section && sectionEnd > line + PIN_HEIGHT) {
-        found.push({ kind: "section", name: section.querySelector("a")?.textContent ?? "", count: "" });
+        found.push({ kind: "section", name: section.querySelector(".scope-path-leaf")?.textContent ?? "", parent: section.querySelector(".scope-path-parent")?.textContent ?? "", count: "" });
         line += PIN_HEIGHT;
       }
       let group: { name: string; count: string } | null = null;
@@ -2589,7 +2595,7 @@ function ScopeTable({
         group = end > line + PIN_HEIGHT ? { name: heading.querySelector("span")?.textContent ?? "", count: heading.querySelector(".scope-subgroup-count")?.textContent ?? "" } : null;
       }
       if (group) found.push({ kind: "group", ...group });
-      setPins((current) => (current.length === found.length && current.every((pin, i) => pin.name === found[i].name && pin.count === found[i].count && pin.kind === found[i].kind) ? current : found));
+      setPins((current) => (current.length === found.length && current.every((pin, i) => pin.name === found[i].name && pin.parent === found[i].parent && pin.count === found[i].count && pin.kind === found[i].kind) ? current : found));
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -2609,7 +2615,7 @@ function ScopeTable({
 
   return html`
     <${RevealPatternsContext.Provider} value=${revealOf}>
-    ${plan ? null : html`<div class="group-pin-slot" ref=${slotRef} aria-hidden="true">${pins.map((pin) => html`<div class=${"group-pin group-pin-" + pin.kind} key=${pin.kind}><span>${pin.name}</span>${pin.count ? html`<span class="scope-subgroup-count">${pin.count}</span>` : null}</div>`)}</div>`}
+    ${plan ? null : html`<div class="group-pin-slot" ref=${slotRef} aria-hidden="true">${pins.map((pin) => html`<div class=${"group-pin group-pin-" + pin.kind} key=${pin.kind}>${pin.parent ? html`<span class="scope-path-parent">${pin.parent}</span>` : null}<span class="scope-path-leaf">${pin.name}</span>${pin.count ? html`<span class="scope-subgroup-count">${pin.count}</span>` : null}</div>`)}</div>`}
     <table class=${"overview-table scope-table" + (plan ? " plan-table" : "")} style=${plan ? undefined : `--scope-cols: ${scopeColumnSizes(!!progress)}; --scope-pin-n: ${pins.length}`}>
       <thead>
         <tr>
@@ -2647,7 +2653,10 @@ function ScopeTable({
                             return html`<${TriCheck} checked=${state.all} some=${state.some} label=${t("plan.selectSection", { name: row.labels.category })} onChange=${(on: boolean) => planSelect.onMany(ids, on)} />`;
                           })()
                         : null}
-                      <a href=${groupHref}><${Highlight} text=${labelPath(row, depth)} query=${query} /></a>
+                      <a href=${groupHref}>${(() => {
+                        const { parents, leaf } = labelParts(row, depth);
+                        return html`${parents.length > 0 ? html`<span class="scope-path-parent"><${Highlight} text=${parents.join(" › ") + " › "} query=${query} /></span>` : null}<span class="scope-path-leaf"><${Highlight} text=${leaf} query=${query} /></span>`;
+                      })()}</a>
                       ${plan
                         ? null
                         : html`<span class="scope-group-copy"

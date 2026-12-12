@@ -1001,7 +1001,7 @@ body {
  */
 .scope-table:not(.plan-table) { --scope-thead-h: 38px; }
 /* The sticky row below is placed by that constant, so the head has to be exactly that tall: its natural height (line-height times font size) is a fraction short, and the gap shows the page scrolling behind it */
-.scope-table:not(.plan-table) > thead > tr > th { box-sizing: border-box; height: var(--scope-thead-h); }
+.scope-table:not(.plan-table) > thead > tr > th { box-sizing: border-box; height: var(--scope-thead-h); font-size: 0.8rem; font-weight: 600; color: var(--fg-muted); }
 .scope-table:not(.plan-table) .overview-row.sticky-row {
   position: sticky;
   top: calc(var(--stick-top) + var(--filter-h) + var(--scope-thead-h) + var(--scope-pin-h));
@@ -1351,16 +1351,18 @@ a.link-btn { text-decoration: none; }
 /* A heading row ahead of each section: it names where the rows below sit, in place of the
    hierarchy columns the table used to repeat on every row */
 .scope-table .scope-group th {
-  padding: 6px 10px;
+  padding: 8px 10px;
   background: var(--bg-subtle);
-  color: var(--fg-muted);
-  font-size: 0.8rem;
-  font-weight: 600;
+  color: var(--fg);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.5;
   text-align: left;
 }
+.scope-path-parent { color: var(--fg-muted); font-weight: 400; }
 
 /* One step in from a section's heading; the same grey, since a tint of its own would read as a state */
-.scope-table .scope-subgroup th { padding-left: 24px; font-weight: 500; }
+.scope-table .scope-subgroup th { padding: 6px 10px 6px 24px; font-size: 0.9rem; font-weight: 600; line-height: 1.6; }
 /* A rail from the group's heading down through its cases, and a step in for the ID: a case after the last one, written by hand, is then plainly outside it. The open case keeps its accent bar. */
 .scope-table .scope-subgroup th { box-shadow: inset 3px 0 0 var(--border-strong); }
 .scope-table .case-grouped:not(.case-open) > .overview-row > td:first-child { padding-left: 24px; box-shadow: inset 3px 0 0 var(--border-strong); }
@@ -1370,14 +1372,16 @@ a.link-btn { text-decoration: none; }
  * zero-height sticky element that carries a copy of the heading while the group is in view, and the open
  * case's sticky row sits one pin lower meanwhile.
  */
-.scope-table-wrap { --scope-pin-size: 32px; }
-.group-pin-slot { --scope-thead-h: 38px; --scope-pin-size: 32px; position: sticky; z-index: 9; top: calc(var(--stick-top) + var(--filter-h) + var(--scope-thead-h)); height: 0; }
-.group-pin { box-sizing: border-box; display: flex; align-items: center; height: var(--scope-pin-size); padding: 0 10px 0 24px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); box-shadow: inset 3px 0 0 var(--border-strong); color: var(--fg-muted); font-size: 0.8rem; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.scope-table-wrap { --scope-pin-size: 36px; }
+.group-pin-slot { --scope-thead-h: 38px; --scope-pin-size: 36px; position: sticky; z-index: 9; top: calc(var(--stick-top) + var(--filter-h) + var(--scope-thead-h)); height: 0; }
+.group-pin { box-sizing: border-box; display: flex; align-items: center; height: var(--scope-pin-size); padding: 0 10px 0 24px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); box-shadow: inset 3px 0 0 var(--border-strong); color: var(--fg); font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.group-pin-section > .scope-path-parent { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.group-pin-section > .scope-path-leaf { flex: 0 0 auto; }
 .group-pin > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .group-pin .scope-subgroup-count { flex: 0 0 auto; }
-.scope-table:not(.plan-table) { --scope-pin-h: calc(var(--scope-pin-n, 0) * var(--scope-pin-size, 32px)); }
-.group-pin-section { padding-left: 10px; box-shadow: none; font-weight: 600; }
-.scope-subgroup-count { margin-left: 12px; font-weight: 400; }
+.scope-table:not(.plan-table) { --scope-pin-h: calc(var(--scope-pin-n, 0) * var(--scope-pin-size, 36px)); }
+.group-pin-section { padding-left: 10px; box-shadow: none; font-size: 0.95rem; font-weight: 700; }
+.scope-subgroup-count { margin-left: 10px; color: var(--fg-muted); font-size: 0.8rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .scope-subgroup .link-btn { margin-left: 8px; }
 /* Set apart by a hatch like an inactive case's and muted text; opacity would take the text under its contrast ratio */
 .scope-table .case-rest .overview-row { background: var(--inactive-fill); color: var(--fg-muted); }
@@ -1951,7 +1955,7 @@ a.link-btn { text-decoration: none; }
 .panel-body > :last-child { margin-bottom: 0; }
 .panel > table { margin: 0; }
 .steps-panel .steps-table tbody tr:last-child > * { border-bottom: 0; }
-.steps-panel .steps-table thead th { background: var(--bg); text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+.steps-panel .steps-table thead th { background: var(--bg); text-transform: none; letter-spacing: 0; font-size: 0.8rem; font-weight: 600; color: var(--fg-muted); }
 .pattern-table-wrap.panel .pattern-table { width: 100%; margin: 0; border-collapse: collapse; }
 .pattern-table-wrap.panel .pattern-table th,
 .pattern-table-wrap.panel .pattern-table td { border-left: 0; border-right: 0; }
