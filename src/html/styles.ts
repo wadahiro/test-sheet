@@ -1805,11 +1805,12 @@ a.link-btn { text-decoration: none; }
 .source-row-label { display: block; margin-bottom: 2px; color: var(--fg-muted); font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; }
 .source-row pre { border-left: 3px solid var(--border-strong); }
 /* What each value of the row is called in the code below, as name = value pairs the reader can match to row.name */
-.source-args { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 4px 0 0; font-size: 0.8rem; }
-.source-args div { display: flex; gap: 6px; }
+.source-args { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 4px 0 0; font-size: 0.8rem; line-height: 1.4; }
+/* Baseline, because the name is body type and the value monospace: their boxes differ in height but the text must sit on one line */
+.source-args div { display: flex; align-items: baseline; gap: 6px; }
 .source-args dt { color: var(--fg-muted); }
 .source-args dt::after { content: " ="; }
-.source-args dd { margin: 0; font: 0.95em ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.source-args dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95em; line-height: inherit; overflow-wrap: anywhere; }
 .source-row pre + pre { margin-top: 2px; }
 .source-snippet pre code { background: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hljs-keyword, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-selector-tag { color: var(--syn-keyword); }
