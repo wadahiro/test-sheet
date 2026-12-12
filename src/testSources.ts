@@ -39,7 +39,14 @@ export interface DataRow {
    * so a reader can tell which value `case.password` reads. Absent unless the type is declared in the code that
    * was read and every argument could be named.
    */
-  arguments?: { name: string; value: string }[];
+  arguments?: {
+    name: string;
+    value: string;
+    /** Where the value starts in `code`, for a label drawn in front of it; absent when it is not in the lines kept */
+    at?: number;
+    /** The row already writes the name (`id = "…"`), so no label is drawn */
+    written?: boolean;
+  }[];
 }
 
 /** What a test sits inside, outermost first: a named container, or a call that makes one container per element of some data */
@@ -467,17 +474,21 @@ function dataDeclaration(name: string, file: SourceFile, files: SourceFile[], sh
   return undefined;
 }
 
-/** Splits at the commas that are not inside brackets or a string */
-function splitArguments(text: string): string[] {
-  const parts: string[] = [];
+/** Splits at the commas that are not inside brackets or a string, keeping where each part starts in `text` */
+function splitArgumentSpans(text: string): { text: string; start: number }[] {
+  const parts: { text: string; start: number }[] = [];
   let depth = 0;
   let quote = "";
-  let current = "";
+  let from = 0;
+  const push = (end: number) => {
+    const part = text.slice(from, end);
+    const lead = part.length - part.trimStart().length;
+    if (part.trim()) parts.push({ text: part.trim(), start: from + lead });
+  };
   for (let i = 0; i < text.length; i++) {
     const char = text[i];
     if (quote) {
-      current += char;
-      if (char === "\\") current += text[++i] ?? "";
+      if (char === "\\") i++;
       else if (char === quote) quote = "";
       continue;
     }
@@ -485,13 +496,15 @@ function splitArguments(text: string): string[] {
     else if ("([{".includes(char)) depth++;
     else if (")]}".includes(char)) depth--;
     if (char === "," && depth === 0) {
-      parts.push(current.trim());
-      current = "";
-    } else current += char;
+      push(i);
+      from = i + 1;
+    }
   }
-  if (current.trim()) parts.push(current.trim());
+  push(text.length);
   return parts;
 }
+
+const splitArguments = (text: string): string[] => splitArgumentSpans(text).map((part) => part.text);
 
 const MAX_SHOWN_NAMES = 6;
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
@@ -698,27 +711,39 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
 const MAX_ROW_LINES = 6;
 
 /** The arguments of a row written as a call of a declared type (`Rejected("ID", "Ab1")`), named by that type's parameters */
-function rowArguments(file: SourceFile, shape: FileShape, element: BracketPair | undefined, files: SourceFile[], shapes: Map<SourceFile, FileShape>): DataRow["arguments"] {
+function rowArguments(file: SourceFile, shape: FileShape, element: BracketPair | undefined, files: SourceFile[], shapes: Map<SourceFile, FileShape>, shown: { first: number; lines: string[]; indent: number }): DataRow["arguments"] {
   if (!element) return undefined;
   const typeName = file.text.slice(shape.starts[lineOf(shape.starts, element.open)], element.open).match(/\b([A-Z]\w*)\s*$/)?.[1];
   const type = typeName ? typeDeclaration(typeName, file, files, shapes) : undefined;
   if (!type) return undefined;
   const parameters = constructorParameters(type);
-  const given = splitArguments(withoutComments(file.text.slice(element.open + 1, element.close)));
+  // Blanked, not removed, so that what is found still lies where it does in the file
+  const blanked = file.text.slice(element.open + 1, element.close).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, (comment) => comment.replace(/[^\n]/g, " "));
+  const given = splitArgumentSpans(blanked);
   if (given.length === 0 || given.length > parameters.length || parameters.some((name) => name === undefined)) return undefined;
+  const lengths = shown.lines.map((line) => Math.max(0, line.length - shown.indent));
+  const codeOffset = (start: number): number | undefined => {
+    const absolute = element.open + 1 + start;
+    const line = lineOf(shape.starts, absolute);
+    const index = line - shown.first;
+    const column = absolute - shape.starts[line] - shown.indent;
+    if (index < 0 || index >= shown.lines.length || column < 0) return undefined;
+    return lengths.slice(0, index).reduce((sum, length) => sum + length + 1, 0) + column;
+  };
   let position = 0;
   const named = given.map((argument) => {
-    const own = argument.match(/^(\w+)\s*=(?!=)\s*([\s\S]*)$/);
-    return own ? { name: own[1], value: own[2] } : { name: parameters[position++]!, value: argument };
+    const own = argument.text.match(/^(\w+)\s*=(?!=)\s*([\s\S]*)$/);
+    if (own) return { name: own[1], value: own[2], written: true as const };
+    return { name: parameters[position++]!, value: argument.text, at: codeOffset(argument.start) };
   });
-  return named.every((pair) => parameters.includes(pair.name)) ? named : undefined;
+  return named.every((pair) => parameters.includes(pair.name)) ? named.map((pair) => (pair.at === undefined ? { name: pair.name, value: pair.value, ...("written" in pair ? { written: true } : {}) } : pair)) : undefined;
 }
 
 function rowOf(file: SourceFile, shape: FileShape, plan: SnippetPlan, files: SourceFile[], shapes: Map<SourceFile, FileShape>): DataRow {
   const row = plan.row!;
   const lines = shape.lines.slice(row.start, Math.min(row.end, row.start + MAX_ROW_LINES - 1) + 1);
   const indent = Math.min(...lines.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length));
-  const arguments_ = rowArguments(file, shape, plan.element, files, shapes);
+  const arguments_ = rowArguments(file, shape, plan.element, files, shapes, { first: row.start, lines, indent });
   return { startLine: row.start + 1, endLine: row.end + 1, code: lines.map((line) => line.slice(indent)).join("\n").trimEnd(), ...(arguments_ ? { arguments: arguments_ } : {}) };
 }
 

@@ -9,7 +9,7 @@ import { caseRunKey, deleteRunData, emptyPlan, planKey, readPlan, readRunIndex, 
 import { highlightHtml, highlightLines } from "./highlight";
 import { linkifyHtml } from "./sourceLinks";
 import type { Layers } from "../testCases";
-import type { SourceContainer, SourceSnippet, SourceSymbol } from "../testSources";
+import type { DataRow, SourceContainer, SourceSnippet, SourceSymbol } from "../testSources";
 import type { CoveredBy, Dropped } from "../coverage";
 import { currentLocaleCode, formattingLocale, matchLocale, mergeLocales, setLocale, t, tn, type LocaleDefinition, type MessageKey } from "./i18n";
 import { countImagesWithPrefix, blobToPng, loadImages, removeCaseImages, removeImage, saveImage, shrinkImage } from "./runImages";
@@ -1269,6 +1269,25 @@ function HighlightedCode({ code, file, linked }: { code: string; file: string; l
   return html`<code dangerouslySetInnerHTML=${{ __html: linked ? linkifyHtml(colored, linked, t("source.goToDefinition")) : colored }} />`;
 }
 
+const escapeHtmlText = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * A data row with the name of each argument drawn in front of its value, the way an editor shows a parameter
+ * name. The label is a CSS pseudo-element, so selecting or copying the row yields the code as written.
+ * The row is cut at each value and each piece highlighted alone, which is safe because a value starts a token.
+ */
+function RowCode({ row, file }: { row: DataRow; file: string }) {
+  const hints = (row.arguments ?? []).flatMap((argument) => (argument.at === undefined ? [] : [{ at: argument.at, name: argument.name }])).sort((a, b) => a.at - b.at);
+  if (hints.length === 0) return html`<${HighlightedCode} code=${row.code} file=${file} />`;
+  const piece = (from: number, to: number) => {
+    const text = row.code.slice(from, to);
+    return highlightHtml(text, file) ?? escapeHtmlText(text);
+  };
+  const label = (name: string) => `<span class="arg-hint" data-hint="${escapeHtmlText(name).replace(/"/g, "&quot;")}" aria-hidden="true"></span>`;
+  const markup = piece(0, hints[0].at) + hints.map((hint, i) => label(hint.name) + piece(hint.at, hints[i + 1]?.at ?? row.code.length)).join("");
+  return html`<code dangerouslySetInnerHTML=${{ __html: markup }} />`;
+}
+
 const sourceTexts = new Map<string, Promise<string>>();
 
 /** The text of an embedded test file, unpacked on first use; undefined when the page does not hold it */
@@ -1506,8 +1525,8 @@ function CaseSources({ sources }: { sources: SourceSnippet[] }) {
             ${source.rows?.length
               ? html`<div class="source-row">
                   <span class="source-row-label">${t("source.row")}</span>
-                  ${source.rows.map((row) => html`<pre key=${row.startLine}><${HighlightedCode} code=${row.code} file=${source.file} /></pre>
-                    ${row.arguments ? html`<dl class="source-args">${row.arguments.map((argument) => html`<div key=${argument.name}><dt>${argument.name}</dt><dd>${argument.value}</dd></div>`)}</dl>` : null}`)}
+                  ${source.rows.map((row) => html`<pre key=${row.startLine}><${RowCode} row=${row} file=${source.file} /></pre>
+                    ${row.arguments && row.arguments.some((argument) => argument.at === undefined && !argument.written) ? html`<dl class="source-args">${row.arguments.map((argument) => html`<div key=${argument.name}><dt>${argument.name}</dt><dd>${argument.value}</dd></div>`)}</dl>` : null}`)}
                 </div>`
               : null}
             ${source.containers?.length ? html`<div class="source-containers">${source.containers.flatMap((container, i) => [i > 0 ? " › " : null, html`<span key=${i} title=${"call" in container ? container.call : undefined}>${containerText(container)}</span>`])}</div>` : null}

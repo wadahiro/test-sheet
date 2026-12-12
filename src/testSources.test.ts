@@ -416,16 +416,37 @@ class Spec : FunSpec({
 })`,
     ["LOGIN-001", "LOGIN-002"]
   );
-  expect(byPosition[0].rows![0].arguments).toEqual([
+  const positional = byPosition[0].rows![0];
+  expect(positional.arguments!.map(({ name, value }) => ({ name, value }))).toEqual([
     { name: "id", value: '"LOGIN-001"' },
     { name: "password", value: '"Ab1"' },
     { name: "days", value: "30" },
   ]);
-  expect(byName[0].rows![0].arguments).toEqual([
-    { name: "id", value: '"LOGIN-002"' },
-    { name: "days", value: "90" },
-    { name: "password", value: '"Password"' },
+  // Each label's offset leads to the value it names, so it can be drawn in front of it
+  for (const argument of positional.arguments!) expect(positional.code.slice(argument.at).startsWith(argument.value)).toBe(true);
+  const written = byName[0].rows![0].arguments!;
+  expect(written.map(({ name, value, written: own }) => ({ name, value, own }))).toEqual([
+    { name: "id", value: '"LOGIN-002"', own: true },
+    { name: "days", value: "90", own: true },
+    { name: "password", value: '"Password"', own: true },
   ]);
+  expect(written.every((argument) => argument.at === undefined)).toBe(true);
+});
+
+test("a row spread over lines labels each argument where it is written", async () => {
+  const [found] = await snippets(
+    `data class Row(val id: String, val password: String)
+class Spec : FunSpec({
+    withData(
+        Row(
+            "LOGIN-001",
+            "Ab1", // too short
+        ),
+    ) { row -> check(row) }
+})`
+  );
+  const row = found[0].rows![0];
+  for (const argument of row.arguments!) expect(row.code.slice(argument.at).startsWith(argument.value)).toBe(true);
 });
 
 test("a row of a type that is not declared in the code read gets no names, rather than guessed ones", async () => {

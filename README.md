@@ -250,8 +250,9 @@ the code: it is shown above the test as **This case's data** (the first six line
 table's code column when the case comes from `parameterized_tests`. **View data row** opens the file with the
 row marked, and **View whole file** opens it on the test with the row marked as well.
 When the row is a call of a type declared in the code `--tests` read (`Rejected("LOGIN-001", "Ab1")` and
-`data class Rejected(val id: String, val password: String)`), the arguments are listed under it by the
-parameter names (`id = "LOGIN-001"`, `password = "Ab1"`), so a name used in the test body can be matched to its value. Such a test is named from its row where that can be read without running it:
+`data class Rejected(val id: String, val password: String)`), each value is labelled with its parameter's name in
+front of it, as an editor shows parameter hints (`Rejected(id: "LOGIN-001", password: "Ab1")`), so a name used
+in the test body can be matched to its value. The labels are not part of the text: copying the row gives the code as written. Such a test is named from its row where that can be read without running it:
 a property (`withTests(Row::title, ROWS)`, `{ it.title }`, `{ row -> row.title }`) or a string template over
 properties (`{ "${it.id}: ${it.title} (${it.days} days)" }`) whose values are written in the row as string or
 number literals, with the case ID it starts with dropped. Anything else, such as a function (`::leafName`) or a

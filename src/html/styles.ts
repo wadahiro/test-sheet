@@ -1811,6 +1811,8 @@ a.link-btn { text-decoration: none; }
 .source-args dt { color: var(--fg-muted); }
 .source-args dt::after { content: " ="; }
 .source-args dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95em; line-height: inherit; overflow-wrap: anywhere; }
+/* Drawn like an editor's parameter hint: smaller and muted, and not part of the text, so copying yields the code as written */
+.arg-hint::before { content: attr(data-hint) ": "; color: var(--fg-muted); font-family: system-ui, sans-serif; font-size: 0.8em; font-style: italic; margin-right: 0.15em; user-select: none; }
 .source-row pre + pre { margin-top: 2px; }
 .source-snippet pre code { background: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hljs-keyword, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-selector-tag { color: var(--syn-keyword); }
