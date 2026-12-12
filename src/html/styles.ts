@@ -1800,6 +1800,11 @@ a.link-btn { text-decoration: none; }
 .source-snippet figcaption { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 4px; font-size: 0.8rem; color: var(--fg-muted); }
 .source-path { font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .source-snippet pre { overflow-x: auto; margin: 0; padding: 8px; background: var(--bg-chip); border-radius: 4px; font-size: 0.85em; }
+/* The row this case runs with, read before the code: set apart by its label and a left rule, not by a colour of its own */
+.source-row { margin-bottom: 6px; }
+.source-row-label { display: block; margin-bottom: 2px; color: var(--fg-muted); font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.source-row pre { border-left: 3px solid var(--border-strong); }
+.source-row pre + pre { margin-top: 2px; }
 .source-snippet pre code { background: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hljs-keyword, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-selector-tag { color: var(--syn-keyword); }
 .hljs-string, .hljs-regexp, .hljs-char { color: var(--syn-string); }
@@ -1891,6 +1896,7 @@ a.link-btn { text-decoration: none; }
 .pattern-table th,
 .pattern-table td { border: 1px solid var(--border); padding: 3px 10px; text-align: left; vertical-align: top; }
 .pattern-table th { background: var(--bg-subtle); }
+.pattern-table .pattern-code { font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
 .pattern-table td > :first-child { margin-top: 0; }
 .pattern-table td > :last-child { margin-bottom: 0; }
 /* Colour alone must not tell the columns apart, so the shared ones also lose their weight */

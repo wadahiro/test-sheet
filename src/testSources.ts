@@ -24,9 +24,10 @@ export interface SourceSnippet {
   title?: string;
   /**
    * The row(s) of data this case is made from, in the same file, when the code shown is a test that runs
-   * over data. The code is then only the test; the row is for the viewer to open and mark in its table.
+   * over data. The code is then only the test; the row is for the viewer to open and mark in its table,
+   * and its text is kept so the values the test runs with can be read without opening anything.
    */
-  rows?: { startLine: number; endLine: number }[];
+  rows?: { startLine: number; endLine: number; code: string }[];
 }
 
 /** What a test sits inside, outermost first: a named container, or a call that makes one container per element of some data */
@@ -642,7 +643,7 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
       const seen = taken.get(id) ?? [];
       const same = seen.find((other) => range.start >= other.range.start && range.end <= other.range.end);
       if (same) {
-        const more = plan.row && { startLine: plan.row.start + 1, endLine: plan.row.end + 1 };
+        const more = plan.row && rowOf(shape, plan.row);
         if (more && !same.snippet.rows?.some((row) => row.startLine === more.startLine && row.endLine === more.endLine)) same.snippet.rows = [...(same.snippet.rows ?? []), more];
         continue;
       }
@@ -666,7 +667,7 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
       const snippet: SourceSnippet = {
         containers,
         title: plan.row ? dataTitle(file, shape, plan, id, files, shapes) : testTitle(shape.lines, range, id),
-        ...(plan.row ? { rows: [{ startLine: plan.row.start + 1, endLine: plan.row.end + 1 }] } : {}),
+        ...(plan.row ? { rows: [rowOf(shape, plan.row)] } : {}),
         file: shown,
         path: posix.join(file.shownBase, shown),
         startLine: range.start + 1,
@@ -679,6 +680,15 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
       into.set(id, [...(into.get(id) ?? []), snippet]);
     }
   }
+}
+
+/** A row of data is short; one that is not (a multi-line constructor call) keeps its start, and the viewer has the rest */
+const MAX_ROW_LINES = 6;
+
+function rowOf(shape: FileShape, row: { start: number; end: number }): { startLine: number; endLine: number; code: string } {
+  const lines = shape.lines.slice(row.start, Math.min(row.end, row.start + MAX_ROW_LINES - 1) + 1);
+  const indent = Math.min(...lines.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length));
+  return { startLine: row.start + 1, endLine: row.end + 1, code: lines.map((line) => line.slice(indent)).join("\n").trimEnd() };
 }
 
 const STRING = '"((?:\\\\.|[^"\\\\])*)"';

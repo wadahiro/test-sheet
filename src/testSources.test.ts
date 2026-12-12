@@ -112,8 +112,8 @@ class RotationSpec : FunSpec({
     expect(found[1].containers).toEqual([{ name: "after" }]);
   }
   // The row is not part of the code: it is where the viewer opens the data, one row per case
-  expect(first[0].rows).toEqual([{ startLine: 2, endLine: 2 }]);
-  expect(second[1].rows).toEqual([{ startLine: 3, endLine: 3 }]);
+  expect(first[0].rows).toEqual([{ startLine: 2, endLine: 2, code: 'Row(false, "LOGIN-001"),' }]);
+  expect(second[1].rows).toEqual([{ startLine: 3, endLine: 3, code: 'Row(true, "LOGIN-002"),' }]);
   expect(first.every((snippet) => !snippet.code.includes("LOGIN-001"))).toBe(true);
 });
 
@@ -140,7 +140,7 @@ ROWS.forEach { row ->
 }`);
   expect(found).toHaveLength(1);
   expect(found[0].code).toBe("ROWS.forEach { row ->\n    checkRow(row)\n}");
-  expect(found[0].rows).toEqual([{ startLine: 1, endLine: 1 }]);
+  expect(found[0].rows).toEqual([{ startLine: 1, endLine: 1, code: 'val ROWS = listOf(Row("LOGIN-001"))' }]);
 });
 
 test("multiple references on one loop line do not duplicate the body", async () => {
@@ -172,7 +172,7 @@ class Spec : FreeSpec({
 })`);
     expect(found).toHaveLength(1);
     expect(found[0].code).not.toContain('Row("LOGIN-001")');
-    expect(found[0].rows).toEqual([{ startLine: 2, endLine: 2 }]);
+    expect(found[0].rows).toEqual([{ startLine: 2, endLine: 2, code: 'Row("LOGIN-001"),' }]);
     expect(found[0].code).toContain(call);
     expect(found[0].code).toContain("checkRow(row)");
   });

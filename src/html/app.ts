@@ -180,6 +180,7 @@ function testCaseToMarkdown(tc: TestCase, headingLevel = 3, run: (RunState & { i
 
   for (const source of tc.sources ?? []) {
     lines.push(`**${t("md.source")}:**${source.title ? ` ${source.title}` : ""}`, "", `\`${source.file}:${source.startLine}–${source.endLine}\``, "", "```" + source.file.slice(source.file.lastIndexOf(".") + 1), source.code, "```", "");
+    for (const row of source.rows ?? []) lines.push(`**${t("source.row")}:**`, "", "```" + source.file.slice(source.file.lastIndexOf(".") + 1), row.code, "```", "");
   }
 
   const handoffLines = [
@@ -1065,6 +1066,9 @@ function PatternTable({ tc }: { tc: TestCase }) {
   const keys = [...new Set(siblings.flatMap((sibling) => Object.keys(sibling.pattern!.values)))];
   const differs = (key: string) => new Set(siblings.map((sibling) => sibling.pattern!.values[key] ?? "")).size > 1;
   const position = tc.pattern!.index;
+  // What the code holds for each pattern; the column is there only when some pattern has any
+  const codeOf = (sibling: TestCase): string => (sibling.sources ?? []).flatMap((source) => (source.rows ?? []).map((row) => row.code)).join("\n");
+  const hasCode = siblings.some((sibling) => codeOf(sibling) !== "");
   const open = (other: TestCase, label: string, children: ComponentChildren) =>
     nav?.order.includes(other._tcId)
       ? html`<button class="link-btn" title=${label} aria-label=${label} onClick=${() => nav.go(other._tcId)}>${children}</button>`
@@ -1074,11 +1078,12 @@ function PatternTable({ tc }: { tc: TestCase }) {
       ${t("pattern.title", { n: position + 1, total: siblings.length, name: tc.pattern!.groupName })}
     </h5>
     <table class="pattern-table">
-      <thead><tr><th>${t("pattern.id")}</th>${keys.map((key) => html`<th key=${key} class=${differs(key) ? "" : "pattern-same"}>${key}</th>`)}</tr></thead>
+      <thead><tr><th>${t("pattern.id")}</th>${keys.map((key) => html`<th key=${key} class=${differs(key) ? "" : "pattern-same"}>${key}</th>`)}${hasCode ? html`<th>${t("pattern.code")}</th>` : null}</tr></thead>
       <tbody>
         ${siblings.map((sibling) => html`<tr key=${sibling._tcId} class=${sibling === tc ? "pattern-current" : ""} aria-current=${sibling === tc ? "true" : undefined}>
           <td>${sibling === tc ? sibling._tcId : open(sibling, t("pattern.open", { id: sibling._tcId }), sibling._tcId)}</td>
           ${keys.map((key) => html`<td key=${key} class=${differs(key) ? "" : "pattern-same"} dangerouslySetInnerHTML=${{ __html: sibling.pattern!.valuesHtml[key] ?? "" }} />`)}
+          ${hasCode ? html`<td class="pattern-code">${codeOf(sibling)}</td>` : null}
         </tr>`)}
       </tbody>
     </table>
@@ -1494,6 +1499,12 @@ function CaseSources({ sources }: { sources: SourceSnippet[] }) {
               ${source.truncated ? html`<span class="source-truncated">${t("case.sourceTruncated")}</span>` : null}
               ${viewButtons(source)}
             </figcaption>
+            ${source.rows?.length
+              ? html`<div class="source-row">
+                  <span class="source-row-label">${t("source.row")}</span>
+                  ${source.rows.map((row) => html`<pre key=${row.startLine}><${HighlightedCode} code=${row.code} file=${source.file} /></pre>`)}
+                </div>`
+              : null}
             ${source.containers?.length ? html`<div class="source-containers">${source.containers.flatMap((container, i) => [i > 0 ? " › " : null, html`<span key=${i} title=${"call" in container ? container.call : undefined}>${containerText(container)}</span>`])}</div>` : null}
             <pre
               onClick=${(e: Event) => {
@@ -3589,7 +3600,7 @@ function testCaseSearchText(tc: TestCase): string {
   if (tc.layer) parts.push(tc.layer, tc.layerLabel ?? "", tc.layerDescription ?? "");
   if (tc.automation_reason) parts.push(tc.automation_reason);
   if (tc.tags) parts.push(...tc.tags);
-  for (const source of tc.sources ?? []) parts.push(source.file, source.title ?? "", source.code);
+  for (const source of tc.sources ?? []) parts.push(source.file, source.title ?? "", source.code, ...(source.rows ?? []).map((row) => row.code));
   return parts.join(" ");
 }
 
