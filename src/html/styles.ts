@@ -1000,6 +1000,8 @@ body {
  * level stack.
  */
 .scope-table:not(.plan-table) { --scope-thead-h: 38px; }
+/* The sticky row below is placed by that constant, so the head has to be exactly that tall: its natural height (line-height times font size) is a fraction short, and the gap shows the page scrolling behind it */
+.scope-table:not(.plan-table) > thead > tr > th { box-sizing: border-box; height: var(--scope-thead-h); }
 .scope-table:not(.plan-table) .overview-row.sticky-row {
   position: sticky;
   top: calc(var(--stick-top) + var(--filter-h) + var(--scope-thead-h));
