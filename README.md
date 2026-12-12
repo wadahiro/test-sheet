@@ -246,13 +246,14 @@ is declared with (a Kotest string such as `test("LOGIN-001: …")`, a backticked
 the case ID it starts with.
 
 A test that runs over data shows only the test. The row of data the case is made from is not part of
-the code: **View data row** opens the file with the row marked, and **View whole file** opens it on the test
-with the row marked as well. Such a test is named from its row where that can be read without running it:
+the code: it is shown above the test as **This case's data** (the first six lines of it), and in the pattern
+table's code column when the case comes from `parameterized_tests`. **View data row** opens the file with the
+row marked, and **View whole file** opens it on the test with the row marked as well. Such a test is named from its row where that can be read without running it:
 a property (`withTests(Row::title, ROWS)`, `{ it.title }`, `{ row -> row.title }`) or a string template over
 properties (`{ "${it.id}: ${it.title} (${it.days} days)" }`) whose values are written in the row as string or
 number literals, with the case ID it starts with dropped. Anything else, such as a function (`::leafName`) or a
 value that is not a literal, has no name that can be read, so no sentence is made up for it. The Markdown copy of
-a case carries the sentence and the code, and nothing else of the snippet.
+a case carries the sentence, the code and the row.
 
 Finding the code behind a case is matching, so it can miss a helper or what a test calls. Each
 snippet has **View whole file**, which opens the file
@@ -388,6 +389,12 @@ nothing leaves the plan until **Start testing** in the header (which goes to the
 plan is dropped).
 
 A plan belongs to its run and is kept in this browser with it. A case added to the sheet later is undecided.
+
+### Skill for coding agents
+
+`skills/test-sheet/` is an [Agent Skills](https://agentskills.io) skill that teaches an agent how to write
+`testcases.yaml` and the test code behind it so the page reads well. Copy or link the folder into the
+agent's skills directory (for Claude Code, `~/.claude/skills/` or a project's `.claude/skills/`).
 
 ### Directory hierarchy, domain, and feature
 
