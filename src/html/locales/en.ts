@@ -219,6 +219,8 @@ export const en = {
   "source.assertion": "Assertion: a line that states what is checked",
   "source.setup": "Setup that runs before this test ({count})",
   "source.setupNote": "Written in this file, directly around the test. Setup inherited from a parent class, an extension or a listener elsewhere is not shown.",
+  "source.helpers": "Helpers this test calls ({count})",
+  "source.helpersLoading": "Reading…",
   "source.row": "This case's data",
   "source.viewRow": "View data row",
   "source.viewFile": "View whole file",

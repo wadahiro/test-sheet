@@ -1528,6 +1528,60 @@ function containerText(container: SourceContainer): string {
 }
 
 /** The test code behind an automated case, or a note that none was found where it was searched */
+const MAX_HELPERS = 6;
+const MAX_HELPER_LINES = 25;
+
+/** Functions the test body calls whose declaration is in the code that was read and is the only one of its name */
+function calledHelpers(source: SourceSnippet): { name: string; place: SourceSymbol }[] {
+  const text = source.code.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+  const names = [...new Set([...text.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)].map((found) => found[1]))];
+  return names.flatMap((name) => {
+    const places = window.__SOURCE_SYMBOLS__?.[name] ?? [];
+    const place = places.length === 1 ? places[0] : undefined;
+    if (!place) return [];
+    const ownLine = place.path === source.path && place.line >= source.startLine && place.line <= source.endLine;
+    return ownLine ? [] : [{ name, place }];
+  }).slice(0, MAX_HELPERS);
+}
+
+/**
+ * The helpers a test body calls, read from the embedded files when the section is opened, so a reader sees what
+ * `loginAs(...)` does without leaving the case. One level only, and only a name declared once: with two declarations
+ * of a name there is no telling which one is meant, and showing the wrong one would be worse than showing none.
+ */
+function CalledHelpers({ source }: { source: SourceSnippet }) {
+  const helpers = calledHelpers(source);
+  const [shown, setShown] = useState(false);
+  const [bodies, setBodies] = useState<{ name: string; place: SourceSymbol; code: string; truncated: boolean }[] | null>(null);
+  useEffect(() => {
+    if (!shown || bodies) return;
+    Promise.all(
+      helpers.map(async ({ name, place }) => {
+        const text = await readSourceFile(place.path);
+        const lines = (text ?? "").split("\n").slice(place.start - 1, place.end);
+        const kept = lines.slice(0, MAX_HELPER_LINES);
+        const indent = Math.min(...kept.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length));
+        return { name, place, code: kept.map((line) => line.slice(indent)).join("\n").trimEnd(), truncated: lines.length > kept.length };
+      })
+    ).then((loaded) => setBodies(loaded.filter((body) => /\b(?:fun|def|function|void|public|private|protected|static)\b|\)\s*\{|=>/.test(body.code.split("\n").slice(0, 4).join("\n")))));
+  }, [shown]);
+  if (helpers.length === 0 || !canFollow()) return null;
+  return html`<details class="source-helpers" onToggle=${(e: Event) => setShown((e.currentTarget as HTMLDetailsElement).open)}>
+    <summary>${t("source.helpers", { count: helpers.length })}</summary>
+    ${bodies === null
+      ? shown
+        ? html`<p class="source-setup-note">${t("source.helpersLoading")}</p>`
+        : null
+      : bodies.map(
+          (body) => html`<figure class="source-helper" key=${body.name}>
+            <figcaption><span class="source-path" title=${body.place.path}>${body.place.path.slice(body.place.path.lastIndexOf("/") + 1)}:${body.place.start}</span></figcaption>
+            <pre class=${assertionLines(body.code).length > 0 ? "has-asserts" : undefined}><${HighlightedCode} code=${body.code} file=${body.place.path} asserted=${assertionLines(body.code)} /></pre>
+            ${body.truncated ? html`<p class="source-truncated">${t("case.sourceTruncated")}</p>` : null}
+          </figure>`
+        )}
+  </details>`;
+}
+
 function CaseSources({ sources }: { sources: SourceSnippet[] }) {
   const [viewing, setViewing] = useState<SourceView | null>(null);
   useSourceViewer(viewing, () => setViewing(null));
@@ -1587,6 +1641,7 @@ function CaseSources({ sources }: { sources: SourceSnippet[] }) {
                 }
               }}
             ><${HighlightedCode} code=${source.code} file=${source.file} hints=${valueHints(source)} asserted=${assertionLines(source.code)} linked=${(name: string, member: boolean) => (member || !localNames(source).has(name)) && followable(name, source.path, -1)} /></pre>
+            <${CalledHelpers} source=${source} />
           </figure>`
         )}
   </section>`;

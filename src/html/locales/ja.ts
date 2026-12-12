@@ -208,6 +208,8 @@ export const ja: Record<MessageKey, string> = {
   "source.assertion": "検証: 何を確かめるかを書いている行",
   "source.setup": "このテストの前に走る準備 ({count})",
   "source.setupNote": "このファイルの、テストを直接囲む場所に書かれたもの。親クラス、拡張、別の場所のリスナーから引き継ぐ準備は出ません。",
+  "source.helpers": "このテストが呼ぶ補助関数 ({count})",
+  "source.helpersLoading": "読み込み中…",
   "source.row": "このケースのデータ",
   "source.viewRow": "データの行を見る",
   "source.viewFile": "ファイル全体を見る",

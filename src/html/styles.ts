@@ -1840,6 +1840,11 @@ a.link-btn { text-decoration: none; }
 .source-setup summary { cursor: pointer; }
 .source-setup-note { margin: 4px 0; }
 .source-setup pre { margin: 0 0 4px; }
+.source-helpers { margin: 6px 0 0; font-size: 0.8rem; color: var(--fg-muted); }
+.source-helpers summary { cursor: pointer; }
+.source-helper { margin: 6px 0 0; }
+.source-helper figcaption { margin-bottom: 2px; }
+.source-helper pre { margin: 0; }
 .source-row pre + pre { margin-top: 2px; }
 .source-snippet pre code { background: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hljs-keyword, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-selector-tag { color: var(--syn-keyword); }

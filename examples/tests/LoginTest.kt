@@ -14,8 +14,14 @@ class LoginTest {
     @Test
     @DisplayName("LOGIN-002 a session is issued after login")
     fun sessionIsIssuedAfterLogin() {
-        val session = client.login("demo-user", "Passw0rd!")
+        val session = loggedIn("demo-user", "Passw0rd!")
+        assertThat(session.expiresAt).isAfter(now())
+    }
+
+    private fun loggedIn(user: String, password: String): Session {
+        val session = client.login(user, password)
         assertThat(session.token).isNotBlank()
+        return session
     }
 
     @Test

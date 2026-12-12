@@ -264,7 +264,11 @@ may check through a helper it calls.
 Setup that runs before the test and is written in the same file, directly inside the class or container the test
 sits in (`@BeforeEach`, `@BeforeAll`, Kotest's `beforeTest { }`, `beforeEach { }`, `beforeSpec { }`), is listed in a
 collapsed section above the code, so it can be read against the case's preconditions. Setup inherited from a parent
-class or added by an extension or listener elsewhere is not found, so an empty list does not mean there is none. Such a test is named from its row where that can be read without running it:
+class or added by an extension or listener elsewhere is not found, so an empty list does not mean there is none.
+
+Below the code, **Helpers this test calls** lists, collapsed, the functions the body calls whose declaration is in the
+code `--tests` read and is the only one of its name, each with its body (up to 25 lines, assertions marked). One level
+only; a name declared in more than one place is left out, since there is no telling which one the test means. Such a test is named from its row where that can be read without running it:
 a property (`withTests(Row::title, ROWS)`, `{ it.title }`, `{ row -> row.title }`) or a string template over
 properties (`{ "${it.id}: ${it.title} (${it.days} days)" }`) whose values are written in the row as string or
 number literals, with the case ID it starts with dropped. Anything else, such as a function (`::leafName`) or a
