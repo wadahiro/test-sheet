@@ -1890,6 +1890,7 @@ a.link-btn { text-decoration: none; }
 .source-viewer-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 0; font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; }
 .src-line { display: flex; min-height: 1.5em; line-height: 1.5; }
 .src-no { flex: 0 0 4.5em; padding-right: 12px; text-align: right; color: var(--fg-muted); user-select: none; }
+.src-assert { flex: 0 0 1.6em; color: var(--accent); font-weight: 700; text-align: center; user-select: none; }
 .src-code { flex: 1 0 auto; padding: 0 12px 0 0; background: none; font: inherit; white-space: pre; }
 .src-line-hit { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
 .src-line-focus { outline: 2px solid var(--accent); outline-offset: -2px; }

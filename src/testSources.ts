@@ -2,6 +2,7 @@
 // case's ID, and the test method around each hit is cut out so the page can show it. An ID that is only
 // in a comment is a mention, not a test: code names cases it leaves to someone else, or a rule it shares.
 
+import { assertionLines } from "./assertions";
 import { readFileSync, statSync } from "fs";
 import { isAbsolute, posix, relative, resolve } from "path";
 
@@ -34,6 +35,17 @@ export interface SourceSnippet {
    * class, an extension or a listener elsewhere is not here, so an empty list does not mean there is none.
    */
   setup?: SetupBlock[];
+  /** Helpers the body calls that hold a check, so a reader knows the check is not in the body itself; see `SourceIndex.helpersOf` */
+  helpers?: SourceHelper[];
+}
+
+export interface SourceHelper {
+  name: string;
+  /** `--tests`-relative path and 1-based first line of the declaration */
+  path: string;
+  startLine: number;
+  code: string;
+  truncated: boolean;
 }
 
 export interface SetupBlock {
@@ -90,6 +102,12 @@ interface SourceFile {
 
 export interface SourceIndex {
   snippetsFor(id: string): SourceSnippet[];
+  /**
+   * The functions a snippet's body calls, written without a receiver, whose declaration is the only one of its
+   * name in the code read and whose body holds a line that states a check. A call with a receiver
+   * (`page.assertLoggedIn()`) is left out: its name alone does not say which declaration is meant.
+   */
+  helpersOf(snippet: SourceSnippet): SourceHelper[];
   /**
    * Whether a test of this name is in the code that was read: `method`, `Class.method` or `Class#method`
    * (the class is then in the same file), or a Kotest name with spaces as written. Names, not resolution:
@@ -775,6 +793,18 @@ function rowOf(file: SourceFile, shape: FileShape, plan: SnippetPlan, files: Sou
     ...(arguments_ && bodyParameter ? { bodyParameter } : {}), startLine: row.start + 1, endLine: row.end + 1, code: lines.map((line) => line.slice(indent)).join("\n").trimEnd(), ...(arguments_ ? { arguments: arguments_ } : {}) };
 }
 
+const MAX_HELPERS = 6;
+const MAX_HELPER_LINES = 30;
+
+/** Whether the line declares a function of this name (not a type, a value, or a call) */
+function isFunctionDeclaration(line: string, name: string): boolean {
+  const word = escapeRegExp(name);
+  return (
+    new RegExp(`\\b(?:fun|func|function|def)\\s+(?:<[^>\\n]*>\\s*)?(?:[\\w<>?,.]+\\.)?${word}\\s*\\(`).test(line) ||
+    new RegExp(`^[ \\t]*(?:(?:public|private|protected|static|final|abstract|synchronized|default)\\s+)+[\\w<>\\[\\],.? ]*?\\b${word}\\s*\\(`).test(line)
+  );
+}
+
 const SETUP_KOTEST = /^\s*(?:beforeSpec|beforeContainer|beforeEach|beforeTest|beforeAny|beforeInvocation)\s*\{/;
 const SETUP_JUNIT = /@(?:BeforeEach|BeforeAll|BeforeClass|Before)\b/;
 const MAX_SETUP_LINES = 15;
@@ -915,6 +945,25 @@ export async function buildSourceIndex(patterns: string[], ids: string[]): Promi
   let symbols: Map<string, SourceSymbol[]> | undefined;
   return {
     snippetsFor: (id) => found.get(id) ?? [],
+    helpersOf(snippet) {
+      symbols ??= symbolIndex(files, new Map());
+      const body = snippet.code.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+      const names = [...new Set([...body.matchAll(/(?<![\w.])(?<!\bnew\s)([A-Za-z_]\w*)\s*\(/g)].map((call) => call[1]))];
+      return names.flatMap((name): SourceHelper[] => {
+        const places = symbols!.get(name) ?? [];
+        const place = places.length === 1 ? places[0] : undefined;
+        const text = place && byPath.get(place.path);
+        if (!place || text === undefined) return [];
+        if (place.path === snippet.path && place.line >= snippet.startLine && place.line <= snippet.endLine) return [];
+        const lines = text.split("\n");
+        if (!isFunctionDeclaration(lines[place.line - 1] ?? "", name)) return [];
+        const all = lines.slice(place.start - 1, place.end);
+        if (assertionLines(all.join("\n")).length === 0) return [];
+        const kept = all.slice(0, MAX_HELPER_LINES);
+        const indent = Math.min(...kept.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length));
+        return [{ name, path: place.path, startLine: place.start, code: kept.map((line) => line.slice(indent)).join("\n").trimEnd(), truncated: all.length > kept.length }];
+      }).slice(0, MAX_HELPERS);
+    },
     hasTest: (name) => mentionsTest(files, name),
     mentionsOf: (id) => mentions.get(id) ?? [],
     reachable(paths) {

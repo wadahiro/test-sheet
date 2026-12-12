@@ -152,6 +152,11 @@ async function renderTestData(testData: unknown, marked: Marked): Promise<string
  * nobody has to misspell an ID to get past the check. `sources` is absent when no code was searched, so
  * the page does not call every case's code missing.
  */
+function withHelpers(snippet: SourceSnippet, index: SourceIndex): SourceSnippet {
+  const helpers = index.helpersOf(snippet);
+  return helpers.length > 0 ? { ...snippet, helpers } : snippet;
+}
+
 function sourceFields(tc: TestSuiteTestCases["testCases"][number], index: SourceIndex | undefined): { sources?: SourceSnippet[]; unexpectedSources?: string[]; mentionedIn?: string[] } {
   if (!index) return {};
   const found = index.snippetsFor(tc._tcId ?? "");
@@ -164,7 +169,7 @@ function sourceFields(tc: TestSuiteTestCases["testCases"][number], index: Source
   }
   if (found.length === 0 && mentioned.length > 0) warn(`${tc._tcId} is ${tc.automation} and mentioned in comments (${mentioned.join(", ")}), but no test carries it`);
   else if (found.length === 0) warn(`${tc._tcId} is ${tc.automation} but no test code mentions it`);
-  return { sources: found, ...mentionedIn };
+  return { sources: found.map((snippet) => withHelpers(snippet, index)), ...mentionedIn };
 }
 
 /** A pattern's values as the page shows them: text for search and copy, and the same text rendered like a step */

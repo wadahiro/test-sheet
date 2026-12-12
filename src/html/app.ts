@@ -1,6 +1,7 @@
 // Browser-side UI (Preact + htm). Bundled by src/html/generate.ts via Bun.build()
 // and inlined into the generated HTML.
 
+import { assertionLines } from "../assertions";
 import { h, render, createContext, type ComponentChildren } from "preact";
 import { useState, useCallback, useEffect, useMemo, useRef, useContext } from "preact/hooks";
 import htmBind from "htm";
@@ -9,7 +10,7 @@ import { caseRunKey, deleteRunData, emptyPlan, planKey, readPlan, readRunIndex, 
 import { highlightHtml, highlightLines } from "./highlight";
 import { linkifyHtml } from "./sourceLinks";
 import type { Layers } from "../testCases";
-import type { DataRow, SourceContainer, SourceSnippet, SourceSymbol } from "../testSources";
+import type { DataRow, SourceContainer, SourceHelper, SourceSnippet, SourceSymbol } from "../testSources";
 import type { CoveredBy, Dropped } from "../coverage";
 import { currentLocaleCode, formattingLocale, matchLocale, mergeLocales, setLocale, t, tn, type LocaleDefinition, type MessageKey } from "./i18n";
 import { countImagesWithPrefix, blobToPng, loadImages, removeCaseImages, removeImage, saveImage, shrinkImage } from "./runImages";
@@ -1269,21 +1270,6 @@ const localNames = (source: { code: string; path: string; startLine: number }): 
 /** A name can be followed where its file is in the page and the browser can unpack it */
 const canFollow = (): boolean => typeof DecompressionStream !== "undefined" && window.__SOURCE_SYMBOLS__ !== undefined;
 
-/**
- * Lines of a test body that state what is checked: an assertion call, or a matcher after a value. Matched by
- * name, as the rest of the source reading is, so a home-grown assertion helper with another name is missed;
- * text inside a string or a comment never counts.
- */
-const ASSERTION = /\b(?:assert[A-Z]\w*|assertThat|assertThrows|assertSoftly|expect\w*|verify\w*|should[A-Z]\w*|shouldBe|shouldNotBe|shouldThrow\w*)\b/;
-
-function assertionLines(code: string): number[] {
-  return code.split("\n").flatMap((line, index) => {
-    const text = line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""').trim();
-    if (text.startsWith("//") || text.startsWith("*") || text.startsWith("/*")) return [];
-    return ASSERTION.test(text.replace(/\/\/.*$/, "")) ? [index] : [];
-  });
-}
-
 const ASSERT_MARK = "\uE001";
 
 /** Marks, in code, where a hint is drawn: a private-use pair that highlighting and linking leave as text */
@@ -1395,7 +1381,8 @@ function SourceViewer({ initial, onClose }: { initial: SourceView; onClose: () =
     // A final newline ends the last line rather than starting an empty one
     if (plain.length > 1 && plain[plain.length - 1] === "") plain.pop();
     const locals = localDeclarations(plain, view.path, 1);
-    return plain.map((line, i) => ({ plain: line, colored: colored?.[i] === undefined ? undefined : linkifyHtml(colored[i], (name, member) => (member || (locals.get(name) ?? Infinity) > i) && followable(name, view.path, i + 1), t("source.goToDefinition")) }));
+    const asserted = new Set(assertionLines(plain.join("\n")));
+    return plain.map((line, i) => ({ asserted: asserted.has(i), plain: line, colored: colored?.[i] === undefined ? undefined : linkifyHtml(colored[i], (name, member) => (member || (locals.get(name) ?? Infinity) > i) && followable(name, view.path, i + 1), t("source.goToDefinition")) }));
   }, [text, view.path]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<number | null>(null);
@@ -1489,8 +1476,9 @@ function SourceViewer({ initial, onClose }: { initial: SourceView; onClose: () =
             : lines.map((line, i) => {
               const n = i + 1;
               const inRange = view.marks.some((mark) => n >= mark.start && n <= mark.end);
-              return html`<div key=${n} class=${"src-line" + (inRange ? " src-line-hit" : "") + (focused === n ? " src-line-focus" : "")} data-line=${n}>
+              return html`<div key=${n} class=${"src-line" + (inRange ? " src-line-hit" : "") + (line.asserted ? " src-line-assert" : "") + (focused === n ? " src-line-focus" : "")} data-line=${n}>
                 <span class="src-no" aria-hidden="true">${n}</span>
+                <span class="src-assert" aria-hidden="true">${line.asserted ? "✓" : ""}</span>
                 ${line.colored !== undefined ? html`<code class="src-code" dangerouslySetInnerHTML=${{ __html: line.colored }} />` : html`<code class="src-code">${line.plain}</code>`}
               </div>`;
             })}
@@ -1534,57 +1522,21 @@ function containerText(container: SourceContainer): string {
 }
 
 /** The test code behind an automated case, or a note that none was found where it was searched */
-const MAX_HELPERS = 6;
-const MAX_HELPER_LINES = 25;
-
-/** Functions the test body calls whose declaration is in the code that was read and is the only one of its name */
-function calledHelpers(source: SourceSnippet): { name: string; place: SourceSymbol }[] {
-  const text = source.code.replace(/"(?:[^"\\]|\\.)*"/g, '""');
-  const names = [...new Set([...text.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)].map((found) => found[1]))];
-  return names.flatMap((name) => {
-    const places = window.__SOURCE_SYMBOLS__?.[name] ?? [];
-    const place = places.length === 1 ? places[0] : undefined;
-    if (!place) return [];
-    const ownLine = place.path === source.path && place.line >= source.startLine && place.line <= source.endLine;
-    return ownLine ? [] : [{ name, place }];
-  }).slice(0, MAX_HELPERS);
-}
-
 /**
- * The helpers a test body calls, read from the embedded files when the section is opened, so a reader sees what
- * `loginAs(...)` does without leaving the case. One level only, and only a name declared once: with two declarations
- * of a name there is no telling which one is meant, and showing the wrong one would be worse than showing none.
+ * Helpers the test body calls that hold a check, found when the page was generated (`SourceIndex.helpersOf`), so a
+ * reader learns before clicking anything that part of what the test verifies is not in its body. A name in the body
+ * leads to the same code through the viewer; this section is only for the checks.
  */
-function CalledHelpers({ source }: { source: SourceSnippet }) {
-  const helpers = calledHelpers(source);
-  const [shown, setShown] = useState(false);
-  const [bodies, setBodies] = useState<{ name: string; place: SourceSymbol; code: string; truncated: boolean }[] | null>(null);
-  useEffect(() => {
-    if (!shown || bodies) return;
-    Promise.all(
-      helpers.map(async ({ name, place }) => {
-        const text = await readSourceFile(place.path);
-        const lines = (text ?? "").split("\n").slice(place.start - 1, place.end);
-        const kept = lines.slice(0, MAX_HELPER_LINES);
-        const indent = Math.min(...kept.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length));
-        return { name, place, code: kept.map((line) => line.slice(indent)).join("\n").trimEnd(), truncated: lines.length > kept.length };
-      })
-    ).then((loaded) => setBodies(loaded.filter((body) => /\b(?:fun|def|function|void|public|private|protected|static)\b|\)\s*\{|=>/.test(body.code.split("\n").slice(0, 4).join("\n")))));
-  }, [shown]);
-  if (helpers.length === 0 || !canFollow()) return null;
-  return html`<details class="source-helpers" onToggle=${(e: Event) => setShown((e.currentTarget as HTMLDetailsElement).open)}>
+function CalledHelpers({ helpers }: { helpers: SourceHelper[] }) {
+  return html`<details class="source-helpers">
     <summary>${t("source.helpers", { count: helpers.length })}</summary>
-    ${bodies === null
-      ? shown
-        ? html`<p class="source-setup-note">${t("source.helpersLoading")}</p>`
-        : null
-      : bodies.map(
-          (body) => html`<figure class="source-helper" key=${body.name}>
-            <figcaption><span class="source-path" title=${body.place.path}>${body.place.path.slice(body.place.path.lastIndexOf("/") + 1)}:${body.place.start}</span></figcaption>
-            <pre class=${assertionLines(body.code).length > 0 ? "has-asserts" : undefined}><${HighlightedCode} code=${body.code} file=${body.place.path} asserted=${assertionLines(body.code)} /></pre>
-            ${body.truncated ? html`<p class="source-truncated">${t("case.sourceTruncated")}</p>` : null}
-          </figure>`
-        )}
+    ${helpers.map(
+      (helper) => html`<figure class="source-helper" key=${helper.name}>
+        <figcaption><span class="source-path" title=${helper.path}>${helper.path.slice(helper.path.lastIndexOf("/") + 1)}:${helper.startLine}</span></figcaption>
+        <pre class="has-asserts"><${HighlightedCode} code=${helper.code} file=${helper.path} asserted=${assertionLines(helper.code)} /></pre>
+        ${helper.truncated ? html`<p class="source-truncated">${t("case.sourceTruncated")}</p>` : null}
+      </figure>`
+    )}
   </details>`;
 }
 
@@ -1664,7 +1616,7 @@ function CaseSources({ sources, lastRun }: { sources: SourceSnippet[]; lastRun?:
                 }
               }}
             ><${HighlightedCode} code=${source.code} file=${source.file} hints=${valueHints(source)} asserted=${assertionLines(source.code)} linked=${(name: string, member: boolean) => (member || !localNames(source).has(name)) && followable(name, source.path, -1)} /></pre>
-            <${CalledHelpers} source=${source} />
+            ${source.helpers ? html`<${CalledHelpers} helpers=${source.helpers} />` : null}
           </figure>`
         )}
   </section>`;

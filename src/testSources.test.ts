@@ -519,3 +519,58 @@ test("a JUnit @BeforeEach method is setup, and a block nested in a test is not",
   expect(found.setup![0].code).toContain("@BeforeEach");
   expect(nested.setup?.every((block) => block.code.includes("@BeforeEach"))).toBe(true);
 });
+
+async function helpersFor(files: Record<string, string>, id: string) {
+  const dir = mkdtempSync(join(tmpdir(), "sheet-helpers-"));
+  try {
+    for (const [name, code] of Object.entries(files)) writeFileSync(join(dir, name), code);
+    const index = await buildSourceIndex([dir], [id]);
+    return index.snippetsFor(id).flatMap((snippet) => index.helpersOf(snippet));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("only a helper that holds a check is shown, found by a call without a receiver", async () => {
+  const found = await helpersFor(
+    {
+      "Spec.kt": `class Spec {
+    @Test
+    @DisplayName("LOGIN-001 logs in")
+    fun logsIn() {
+        val session = loggedIn("demo-user")
+        prepare()
+        page.assertDone()
+        Rejected("x")
+    }
+    private fun loggedIn(id: String): Session {
+        val session = login(id)
+        assertThat(session.token).isNotBlank()
+        return session
+    }
+    private fun prepare() { warmUp() }
+    private fun assertDone() { assertThat(true).isTrue() }
+    data class Rejected(val id: String)
+}`,
+    },
+    "LOGIN-001"
+  );
+  expect(found.map((helper) => helper.name)).toEqual(["loggedIn"]);
+  expect(found[0].code).toContain("assertThat(session.token)");
+});
+
+test("a name declared twice is not shown, since which one is meant cannot be told", async () => {
+  const found = await helpersFor(
+    {
+      "A.kt": `class A {
+    @Test
+    @DisplayName("LOGIN-001 logs in")
+    fun logsIn() { loggedIn("x") }
+    private fun loggedIn(id: String) { assertThat(id).isNotBlank() }
+}`,
+      "B.kt": `private fun loggedIn(id: String) { assertThat(id).isNotNull() }`,
+    },
+    "LOGIN-001"
+  );
+  expect(found).toEqual([]);
+});
