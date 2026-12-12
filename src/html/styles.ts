@@ -1357,6 +1357,13 @@ a.link-btn { text-decoration: none; }
   text-align: left;
 }
 
+/* One step in from a section's heading; the same grey, since a tint of its own would read as a state */
+.scope-table .scope-subgroup th { padding-left: 24px; font-weight: 500; }
+.scope-subgroup-count { margin-left: 12px; font-weight: 400; }
+.scope-subgroup .link-btn { margin-left: 8px; }
+/* Set apart by a hatch like an inactive case's and muted text; opacity would take the text under its contrast ratio */
+.scope-table .case-rest .overview-row { background: var(--inactive-fill); color: var(--fg-muted); }
+
 .scope-table .scope-group a {
   color: inherit;
   text-decoration: none;
@@ -1878,6 +1885,19 @@ a.link-btn { text-decoration: none; }
   margin: 0;
   padding-left: 1.2em;
 }
+
+.pattern-table-wrap { font-size: 0.85rem; overflow-x: auto; }
+.pattern-step { margin-left: 8px; text-transform: none; letter-spacing: 0; }
+.pattern-table { border-collapse: collapse; margin: 4px 0; }
+.pattern-table th,
+.pattern-table td { border: 1px solid var(--border); padding: 3px 10px; text-align: left; vertical-align: top; }
+.pattern-table th { background: var(--bg-subtle); }
+.pattern-table td > :first-child { margin-top: 0; }
+.pattern-table td > :last-child { margin-bottom: 0; }
+/* Colour alone must not tell the columns apart, so the shared ones also lose their weight */
+.pattern-table .pattern-same { color: var(--fg-muted); font-weight: 400; }
+.pattern-table .pattern-current td { background: var(--accent-bg); font-weight: 600; }
+.pattern-table .pattern-current .pattern-same { font-weight: 400; }
 
 .test-data-body { font-size: 0.85rem; }
 .test-data-body > :first-child { margin-top: 0; }

@@ -166,6 +166,14 @@ function sourceFields(tc: TestSuiteTestCases["testCases"][number], index: Source
   return { sources: found, ...mentionedIn };
 }
 
+/** A pattern's values as the page shows them: text for search and copy, and the same text rendered like a step */
+async function renderPattern(pattern: NonNullable<TestSuiteTestCases["testCases"][number]["pattern"]>, step: CaseRenderers["step"]) {
+  const text = (value: unknown): string => (typeof value === "string" ? value : value !== null && typeof value === "object" ? JSON.stringify(value) : String(value));
+  const values = Object.fromEntries(Object.entries(pattern.values).map(([key, value]) => [key, text(value)]));
+  const valuesHtml = Object.fromEntries(await Promise.all(Object.entries(values).map(async ([key, value]) => [key, await step.parse(value)] as const)));
+  return { ...pattern, values, valuesHtml };
+}
+
 async function renderTestCase(tc: TestSuiteTestCases["testCases"][number] & { layerLabel?: string; layerDescription?: string }, { notes: notesMarked, step: stepMarked }: CaseRenderers, sources: SourceIndex | undefined) {
   const testDataHtml = await renderTestData(tc.test_data, notesMarked);
   return {
@@ -181,6 +189,7 @@ async function renderTestCase(tc: TestSuiteTestCases["testCases"][number] & { la
     ...(tc.notes ? { notesHtml: await notesMarked.parse(tc.notes) } : {}),
     ...(tc.automation_note ? { automationNoteHtml: await notesMarked.parse(tc.automation_note) } : {}),
     ...(testDataHtml ? { testDataHtml } : {}),
+    ...(tc.pattern ? { pattern: await renderPattern(tc.pattern, stepMarked) } : {}),
   };
 }
 

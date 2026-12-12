@@ -65,6 +65,20 @@ interface TestCase {
   unexpectedSources?: string[];
   /** Comments that name the case (`file:line`), when no test carries its ID */
   mentionedIn?: string[];
+  /** Present on a case expanded from `parameterized_tests` */
+  pattern?: PatternOrigin;
+}
+
+interface PatternOrigin {
+  /** Shared by the patterns of one entry */
+  group: number;
+  groupName: string;
+  /** 0-based position among the entry's patterns */
+  index: number;
+  total: number;
+  values: Record<string, string>;
+  /** `values` rendered like a step, at generation time */
+  valuesHtml: Record<string, string>;
 }
 
 /** status(permanent) is orthogonal to skip(temporary) — either one takes the case out of active coverage. */
@@ -1021,6 +1035,59 @@ function CaseActions({ tc, run }: { tc: TestCase; run: CaseRun | null }) {
   </span>`;
 }
 
+/** The cases of one `parameterized_tests` entry, in pattern order, by the id of any of them */
+let patternSiblingsCache: { suites: SuitePageData[]; byId: Map<string, TestCase[]> } | null = null;
+
+function patternSiblings(tc: TestCase): TestCase[] {
+  const suites = window.__SUITES__;
+  if (patternSiblingsCache?.suites !== suites) {
+    const byId = new Map<string, TestCase[]>();
+    for (const suite of suites) {
+      const groups = new Map<number, TestCase[]>();
+      for (const other of suite.testCases) if (other.pattern) groups.set(other.pattern.group, [...(groups.get(other.pattern.group) ?? []), other]);
+      for (const cases of groups.values()) {
+        cases.sort((a, b) => a.pattern!.index - b.pattern!.index);
+        for (const other of cases) byId.set(other._tcId, cases);
+      }
+    }
+    patternSiblingsCache = { suites, byId };
+  }
+  return patternSiblingsCache.byId.get(tc._tcId) ?? [tc];
+}
+
+/**
+ * The patterns of the entry a case came from, side by side. A column whose value is the same in every row is
+ * dimmed so the ones that differ show. Another row opens in place when the page lists it, and is a link otherwise.
+ */
+function PatternTable({ tc }: { tc: TestCase }) {
+  const nav = useContext(CaseNavContext);
+  const siblings = patternSiblings(tc);
+  const keys = [...new Set(siblings.flatMap((sibling) => Object.keys(sibling.pattern!.values)))];
+  const differs = (key: string) => new Set(siblings.map((sibling) => sibling.pattern!.values[key] ?? "")).size > 1;
+  const position = tc.pattern!.index;
+  const open = (other: TestCase | undefined, label: string, children: ComponentChildren, className = "link-btn") => {
+    if (!other) return html`<button class=${className} disabled=${true} aria-label=${label}>${children}</button>`;
+    return nav?.order.includes(other._tcId)
+      ? html`<button class=${className} title=${label} aria-label=${label} onClick=${() => nav.go(other._tcId)}>${children}</button>`
+      : html`<a class=${className} title=${label} aria-label=${label} href=${testCaseHash(other._tcId)}>${children}</a>`;
+  };
+  return html`<section class="pattern-table-wrap">
+    <h5 class="eyebrow">
+      ${t("pattern.title", { n: position + 1, total: siblings.length, name: tc.pattern!.groupName })}
+      <span class="pattern-step">${open(siblings[position - 1], t("pattern.prev"), "‹", "icon-btn")}${open(siblings[position + 1], t("pattern.next"), "›", "icon-btn")}</span>
+    </h5>
+    <table class="pattern-table">
+      <thead><tr><th>${t("pattern.id")}</th>${keys.map((key) => html`<th key=${key} class=${differs(key) ? "" : "pattern-same"}>${key}</th>`)}</tr></thead>
+      <tbody>
+        ${siblings.map((sibling) => html`<tr key=${sibling._tcId} class=${sibling === tc ? "pattern-current" : ""} aria-current=${sibling === tc ? "true" : undefined}>
+          <td>${sibling === tc ? sibling._tcId : open(sibling, t("pattern.open", { id: sibling._tcId }), sibling._tcId)}</td>
+          ${keys.map((key) => html`<td key=${key} class=${differs(key) ? "" : "pattern-same"} dangerouslySetInnerHTML=${{ __html: sibling.pattern!.valuesHtml[key] ?? "" }} />`)}
+        </tr>`)}
+      </tbody>
+    </table>
+  </section>`;
+}
+
 /**
  * Everything of a case below its heading. A row that already shows the tags passes `tags=${false}`
  * so they are not said twice.
@@ -1135,6 +1202,7 @@ function CaseBody({ tc, run, tags = true }: { tc: TestCase; run: CaseRun | null;
               : null}
           </div>`
         : null}
+      ${tc.pattern && tc.pattern.total > 1 ? html`<${PatternTable} tc=${tc} />` : null}
       ${tc.automation_reason ? html`<aside class="automation-note"><h5 class="eyebrow">${t("layer.reason")}</h5><p>${tc.automation_reason}</p></aside>` : null}
       ${tc.automationNoteHtml
         ? html`<aside class="automation-note">
@@ -1954,6 +2022,50 @@ function buildOverviewRows(suites: SuitePageData[]): OverviewRow[] {
   return rows;
 }
 
+let overviewRowsCache: { suites: SuitePageData[]; byId: Map<string, OverviewRow> } | null = null;
+
+/** Every case's row, filtered or not: the rows of an entry's other patterns, shown on request beside the ones a filter let through */
+function overviewRowById(tcId: string): OverviewRow | undefined {
+  const suites = window.__SUITES__;
+  if (overviewRowsCache?.suites !== suites) overviewRowsCache = { suites, byId: new Map(buildOverviewRows(suites).map((row) => [row.tcId, row])) };
+  return overviewRowsCache.byId.get(tcId);
+}
+
+interface ListedRow {
+  row: OverviewRow;
+  /** Shown only because its entry was opened up; outside every count and the case order */
+  rest: boolean;
+  /** The entry the row belongs to within its section, when it has company there */
+  group: string | null;
+}
+
+/**
+ * The rows as listed: the filter's own rows, plus, for an entry the reader asked to see whole, the patterns
+ * the filter left out, each in its place among its siblings.
+ */
+function listRows(rows: OverviewRow[], revealed: Set<string>): ListedRow[] {
+  const groupOf = (row: OverviewRow): string | null => (row.tc.pattern && row.tc.pattern.total > 1 ? `${row.keys.category}\u0000${row.tc.pattern.group}` : null);
+  const listed: ListedRow[] = [];
+  const emitted = new Set<string>();
+  for (const row of rows) {
+    if (emitted.has(row.tcId)) continue;
+    const group = groupOf(row);
+    if (group === null || !revealed.has(group)) {
+      listed.push({ row, rest: false, group });
+      continue;
+    }
+    const visible = new Map(rows.map((other) => [other.tcId, other]));
+    for (const sibling of patternSiblings(row.tc)) {
+      const own = visible.get(sibling._tcId);
+      const shown = own ?? overviewRowById(sibling._tcId);
+      if (!shown) continue;
+      emitted.add(sibling._tcId);
+      listed.push({ row: shown, rest: !own, group });
+    }
+  }
+  return listed;
+}
+
 /** Everything shown in the row, so the filter matches exactly what the reader can see */
 function overviewRowSearchText(row: OverviewRow): string {
   return [row.tcId, ...OVERVIEW_LEVELS.map((level) => row.labels[level]), row.name, row.status ?? "", row.method, row.tc.layerLabel ?? row.tc.layer ?? "", ...row.tags].join(" ");
@@ -2323,6 +2435,8 @@ function ScopeTable({
     return { all: ids.length > 0 && ticked === ids.length, some: ticked > 0 && ticked < ids.length };
   };
   const headerState = tickState(planSelect?.listedIds ?? []);
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const listed = plan ? rows.map((row) => ({ row, rest: false, group: null })) : listRows(rows, revealed);
   const sectionCount = new Set(rows.map((row) => row.keys.category)).size;
   // A suite with a single section would just repeat its own page title
   const showGroups = !(depth === OVERVIEW_LEVELS.length - 1 && sectionCount === 1);
@@ -2339,8 +2453,9 @@ function ScopeTable({
           ${columns.map((column) => html`<th key=${column}>${column}</th>`)}
         </tr>
       </thead>
-      ${rows.map((row, i) => {
-          const startsGroup = showGroups && (i === 0 || rows[i - 1].keys.category !== row.keys.category);
+      ${listed.map(({ row, rest, group }, i) => {
+          const startsGroup = showGroups && (i === 0 || listed[i - 1].row.keys.category !== row.keys.category);
+          const startsEntry = group !== null && (i === 0 || listed[i - 1].group !== group);
           const cells = plan?.(row);
           // Planning stays on the plan page: its section headings are targets here, as on a suite page
           const groupHref = plan ? PLAN_HASH + sectionHash(row.idPrefix, row.labels.category).replace(/^#/, "") : sectionHash(row.idPrefix, row.labels.category);
@@ -2377,7 +2492,29 @@ function ScopeTable({
                   </tr>
                 </tbody>`
               : null}
-            ${plan
+            ${startsEntry
+              ? (() => {
+                  const entry = row.tc.pattern!;
+                  const shown = listed.filter((other) => other.group === group && !other.rest).length;
+                  const whole = revealed.has(group);
+                  return html`<tbody key=${"entry:" + group}>
+                    <tr class="scope-group scope-subgroup">
+                      <th colspan=${span}>
+                        <span>${entry.groupName}</span>
+                        ${shown < entry.total
+                          ? html`<span class="scope-subgroup-count">${t("entry.shown", { shown, total: entry.total })}</span>
+                              <button class="link-btn" aria-pressed=${whole} onClick=${() => setRevealed((current) => { const next = new Set(current); if (!next.delete(group)) next.add(group); return next; })}>${whole ? t("entry.hideRest") : t("entry.showRest")}</button>`
+                          : null}
+                      </th>
+                    </tr>
+                  </tbody>`;
+                })()
+              : null}
+            ${rest
+              ? html`<tbody key=${row.tcId} class="case case-rest" id=${testCaseAnchorId(row.tcId)}>
+                  <${IndexRow} ...${rowProps} expand=${undefined} result=${undefined} />
+                </tbody>`
+              : plan
               ? html`<tbody key=${row.tcId} class=${"case" + (open ? " case-open" : "")}>
                   <${IndexRow} ...${rowProps} result=${undefined} />
                   ${open

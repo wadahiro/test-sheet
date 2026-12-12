@@ -483,6 +483,21 @@ result:
           when: "role == 'admin' || role == 'auditor'"
 ```
 
+`preconditions` can be set on the entry, the template and each pattern; the lists are added up in that
+order, and `{{key}}` is filled in inside their text. The entry can also carry a `name`, which headings and
+the pattern table use in place of its `id_prefix`.
+
+In the page, a case from an entry with more than one pattern shows the patterns in a table (one row per
+pattern, one column per key; columns with the same value in every row are muted), and a scope table puts a
+heading above the entry's rows. When a filter lets only some of the patterns through, the heading says how
+many are shown, and "Show the rest" lists the others beside them, muted and outside every count.
+
+A few keys are not read, and a warning (an error with `--strict`) says so:
+
+- `test_data`, `status` and `skip` on the entry, the template or a pattern. A pattern may still use one of
+  these names as a placeholder value when the template contains `{{key}}`.
+- A `{{key}}` that no pattern defines, which stays in the text as written.
+
 When a placeholder value is an object, `format` controls how it renders:
 
 ```yaml

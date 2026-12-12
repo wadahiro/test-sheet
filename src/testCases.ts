@@ -59,7 +59,21 @@ export interface TestCase {
   covered_by?: CoveredBy[];
   /** Checks let go for good, with why; shown beside `covered_by` since both say what the case no longer checks */
   dropped?: Dropped[];
+  /** Set on a case expanded from `parameterized_tests`: which entry it came from and the pattern's own values */
+  pattern?: PatternOrigin;
   _tcId?: string;
+}
+
+export interface PatternOrigin {
+  /** Position of the entry in `parameterized_tests`; the patterns of one entry share it */
+  group: number;
+  /** The entry's `name`, else its `id_prefix` */
+  groupName: string;
+  /** 0-based position among the entry's patterns, and how many there are */
+  index: number;
+  total: number;
+  /** The pattern's keys other than the ones that set a case's own fields, in the order written */
+  values: Record<string, unknown>;
 }
 
 export interface LayerDefinition {
@@ -202,30 +216,52 @@ function expandTexts(items: unknown, params: Record<string, unknown>, formatConf
   );
 }
 
-function expandParameterizedTests(parameterizedTests: unknown[]): TestCase[] {
+// Fields of a case that a parameterized entry has no place for; reading them silently would look like they apply
+const UNREAD_KEYS = ["test_data", "status", "skip"] as const;
+
+const PLACEHOLDER = /\{\{\s*\w+\s*\}\}/g;
+
+/** Preconditions of every level in turn, each `{{key}}` in their text filled in; undefined levels add nothing */
+function expandPreconditions(levels: unknown[], params: Record<string, unknown>, formatConfig: FormatConfig, where: string): unknown[] {
+  return levels.flatMap((level) => {
+    if (level === undefined || level === null) return [];
+    if (!Array.isArray(level)) throw new Error(`Invalid preconditions in ${where}: expected a list.`);
+    return level.map((item) => (typeof item === "string" ? expandPlaceholders(item, params, formatConfig) : item));
+  });
+}
+
+function expandParameterizedTests(parameterizedTests: unknown[], sourceFile: string): TestCase[] {
   if (!parameterizedTests || parameterizedTests.length === 0) {
     return [];
   }
 
   const expandedCases: TestCase[] = [];
 
-  for (const ptRaw of parameterizedTests) {
+  for (const [group, ptRaw] of parameterizedTests.entries()) {
     const pt = ptRaw as Record<string, unknown>;
     const category = pt.category as string | undefined;
     const idPrefix = (pt.id_prefix as string | undefined) ?? "";
     const entryTags = pt.tags;
     const entryAutomation = pt.automation;
     const entryAutomationNote = pt.automation_note;
-    const preconditions = pt.preconditions as unknown[] | undefined;
     const patterns = pt.patterns as Array<Record<string, unknown>>;
     const template = pt.template as Record<string, unknown>;
     const formatConfig = (pt.format as FormatConfig) || {};
+    const groupName = typeof pt.name === "string" && pt.name.trim() ? pt.name : idPrefix;
+    for (const [level, holder] of [["the entry", pt], ["the template", template]] as const) {
+      for (const key of UNREAD_KEYS) if (holder?.[key] !== undefined) warn(`${key} on ${level} of "${groupName}" is not read; it does not reach the expanded cases (${sourceFile})`);
+    }
 
-    for (const pattern of patterns) {
-      const { id, notes, tags: patternTags, automation, automation_note: automationNote, covered_by: patternCoveredBy, dropped: patternDropped, ...params } = pattern;
+    const templateText = JSON.stringify([template, pt.preconditions]);
+
+    for (const [index, pattern] of patterns.entries()) {
+      const { id, notes, tags: patternTags, automation, automation_note: automationNote, covered_by: patternCoveredBy, dropped: patternDropped, preconditions: patternPreconditions, ...params } = pattern;
       const hasId = id !== undefined && id !== null;
       const tcId = hasId ? `${idPrefix}${id}` : idPrefix;
       const allParams = { ...params, ...(hasId ? { id } : {}), tc_id: tcId };
+      // A pattern key of this name is fine as a placeholder value; it only misleads when nothing uses it that way
+      for (const key of UNREAD_KEYS) if (pattern[key] !== undefined && !templateText.includes(`{{${key}}}`)) warn(`${key} on pattern ${tcId} is not read; it does not reach the expanded case and no {{${key}}} uses it (${sourceFile})`);
+      const preconditions = expandPreconditions([pt.preconditions, template?.preconditions, patternPreconditions], allParams, formatConfig, tcId);
 
       const templateName = template.name as string | undefined;
       const name = templateName ? expandPlaceholders(templateName, allParams, formatConfig) : tcId;
@@ -261,12 +297,13 @@ function expandParameterizedTests(parameterizedTests: unknown[]): TestCase[] {
       const note = firstDefined(automationNote, template.automation_note, entryAutomationNote);
       const coveredBy = firstDefined(patternCoveredBy, template.covered_by, pt.covered_by);
       const dropped = firstDefined(patternDropped, template.dropped, pt.dropped);
-      expandedCases.push({
+      const { layer: _layer, automation_reason: _reason, ...shownValues } = params;
+      const expanded: TestCase = {
         name,
         layer: firstDefined(pattern.layer, template.layer, pt.layer) as string | undefined,
         automation_reason: firstDefined(pattern.automation_reason, template.automation_reason, pt.automation_reason) as string | undefined,
         category,
-        preconditions: preconditions || [],
+        preconditions,
         steps,
         notes: (notes as string) || null,
         id: hasId ? tcId : undefined,
@@ -276,7 +313,11 @@ function expandParameterizedTests(parameterizedTests: unknown[]): TestCase[] {
         automation_note: typeof note === "string" ? expandPlaceholders(note, allParams, formatConfig) : (note as undefined),
         covered_by: expandTexts(coveredBy, allParams, formatConfig) as TestCase["covered_by"],
         dropped: expandTexts(dropped, allParams, formatConfig) as TestCase["dropped"],
-      });
+        pattern: { group, groupName, index, total: patterns.length, values: shownValues },
+      };
+      const unfilled = new Set([expanded.name, expanded.automation_note ?? "", ...expanded.steps.flatMap((step) => [step.action, step.expected]), ...expanded.preconditions!.filter((item): item is string => typeof item === "string")].flatMap((text) => text.match(PLACEHOLDER) ?? []));
+      if (unfilled.size > 0) warn(`${tcId} keeps ${[...unfilled].join(", ")} as written: no key of the pattern has that name (${sourceFile})`);
+      expandedCases.push(expanded);
     }
   }
 
@@ -457,7 +498,7 @@ export function loadTestCases(yamlFile: string, projectLayers?: Layers, layersSc
     guideContent = loadGuides(guidePaths);
   }
 
-  const expandedCases = expandParameterizedTests(yamlData.parameterized_tests || []);
+  const expandedCases = expandParameterizedTests(yamlData.parameterized_tests || [], yamlFile);
   const mergedCases = [...expandedCases, ...(yamlData.test_cases || [])];
 
   const categoryOrder = yamlData.metadata?.category_order;
