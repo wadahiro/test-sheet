@@ -1788,11 +1788,11 @@ a.link-btn { text-decoration: none; }
 
 .test-case-body {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   padding: 14px 16px 16px;
 }
 
-.case-sources { min-width: 0; margin-top: 12px; }
+.case-sources { min-width: 0; }
 .source-snippet { margin: 8px 0 0; min-width: 0; }
 /* What the test checks, as a sentence: the reader who never opens the code stops here */
 .source-title { margin: 0 0 6px; font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -1846,10 +1846,12 @@ a.link-btn { text-decoration: none; }
 .source-helper figcaption { margin-bottom: 2px; }
 .source-helper pre { margin: 0; }
 /* The build's result for the test, apart from the tester's own marks: a glyph and a word, never colour alone */
-.last-run { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin: 4px 0 0; font-size: 0.85rem; }
-.last-run-label { color: var(--fg-muted); font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; }
-.last-run-status { font-weight: 600; }
-.last-run-message { max-width: 60ch; overflow: hidden; color: var(--fg-muted); text-overflow: ellipsis; white-space: nowrap; }
+.last-run { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; margin: 0; font-size: 0.85rem; white-space: nowrap; }
+.last-run-status { font-weight: 700; }
+.last-run-failed .last-run-status { color: var(--danger); }
+.last-run-passed .last-run-status { color: var(--success); }
+.last-run-none { color: var(--fg-muted); }
+.last-run-message { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--danger-bg); font-size: 0.85rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .source-row pre + pre { margin-top: 2px; }
 .source-snippet pre code { background: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hljs-keyword, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-selector-tag { color: var(--syn-keyword); }
@@ -1915,6 +1917,29 @@ a.link-btn { text-decoration: none; }
 
 /* Spelled out rather than left to a tooltip, which touch and keyboard readers never see */
 .inactive-note { color: var(--fg-muted); }
+
+/*
+ * Each kind of content in a case's detail is a panel: a titled band over a body. Boundaries come from the edge
+ * and the band, not from a fill that only some blocks have. clip, not hidden, so a sticky descendant still sticks.
+ */
+.panel { min-width: 0; border: 1px solid var(--border-strong); border-radius: 6px; overflow: clip; background: var(--bg); }
+.eyebrow.panel-head, .panel-head { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); color: var(--fg); font-weight: 700; }
+.panel-head-split { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; justify-content: space-between; }
+.panel-head-split .eyebrow, .panel-head-split h5.eyebrow { margin: 0; color: var(--fg); font-weight: 700; }
+.panel-body { padding: 10px 12px; }
+.panel-body > :first-child { margin-top: 0; }
+.panel-body > :last-child { margin-bottom: 0; }
+.panel > table { margin: 0; }
+.steps-panel .steps-table tbody tr:last-child > * { border-bottom: 0; }
+.steps-panel .steps-table thead th { background: var(--bg); text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+.pattern-table-wrap.panel .pattern-table { width: 100%; margin: 0; border-collapse: collapse; }
+.pattern-table-wrap.panel .pattern-table th,
+.pattern-table-wrap.panel .pattern-table td { border-left: 0; border-right: 0; }
+.pattern-table-wrap.panel .pattern-table thead th { border-top: 0; }
+.pattern-table-wrap.panel .pattern-table tbody tr:last-child td { border-bottom: 0; }
+/* Inside a panel the labels are plain words under the panel title, one step quieter */
+.case-sources .source-title-label,
+.case-sources .source-row-label { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
 
 .eyebrow {
   margin: 0 0 4px;

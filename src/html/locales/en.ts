@@ -181,6 +181,7 @@ export const en = {
   "case.link": "Copy the link to this test case",
   "case.tagLink": "Show test cases matching this tag",
   "case.legacyMarker": "Original marker: {marker}",
+  "case.steps": "Steps",
   "case.preconditions": "Preconditions",
   "case.testData": "Test data",
   "entry.shown": "{shown} of {total} shown",

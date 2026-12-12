@@ -906,6 +906,8 @@ function StepsTable({ tcId, steps, run }: { tcId: string; steps: Step[]; run: Ca
   };
 
   return html`
+    <section class="steps-panel panel">
+    <h5 class="eyebrow panel-head">${t("case.steps")}</h5>
     <table ref=${tableRef} class=${"steps-table" + (run ? " steps-run" : "")} role="table">
       <colgroup>
         <col class="col-step-no" />
@@ -953,6 +955,7 @@ function StepsTable({ tcId, steps, run }: { tcId: string; steps: Step[]; run: Ca
         })}
       </tbody>
     </table>
+    </section>
   `;
 }
 
@@ -1084,8 +1087,8 @@ function PatternTable({ tc }: { tc: TestCase }) {
     nav
       ? html`<button class="link-btn" title=${label} aria-label=${label} onClick=${() => { if (!nav.order.includes(other._tcId)) reveal?.(other._tcId); nav.go(other._tcId); }}>${children}</button>`
       : html`<a class="link-btn" title=${label} aria-label=${label} href=${testCaseHash(other._tcId)}>${children}</a>`;
-  return html`<section class="pattern-table-wrap">
-    <h5 class="eyebrow">
+  return html`<section class="pattern-table-wrap panel">
+    <h5 class="eyebrow panel-head">
       ${t("pattern.title", { n: position + 1, total: siblings.length, name: tc.pattern!.groupName })}
     </h5>
     <table class="pattern-table">
@@ -1202,16 +1205,16 @@ function CaseBody({ tc, run, tags = true }: { tc: TestCase; run: CaseRun | null;
       ${hasPreconditions || tc.testDataHtml
         ? html`<div class="test-case-setup">
             ${hasPreconditions
-              ? html`<div class="preconditions">
-                  <h5 class="eyebrow">${t("case.preconditions")}</h5>
-                  <ul>${tc.preconditions!.map((p, i) => html`<li key=${i}>${preconditionText(p)}</li>`)}</ul>
-                </div>`
+              ? html`<section class="preconditions panel">
+                  <h5 class="eyebrow panel-head">${t("case.preconditions")}</h5>
+                  <div class="panel-body"><ul>${tc.preconditions!.map((p, i) => html`<li key=${i}>${preconditionText(p)}</li>`)}</ul></div>
+                </section>`
               : null}
             ${tc.testDataHtml
-              ? html`<div class="test-data">
-                  <h5 class="eyebrow">${t("case.testData")}</h5>
-                  <${TestDataBody} html=${tc.testDataHtml} />
-                </div>`
+              ? html`<section class="test-data panel">
+                  <h5 class="eyebrow panel-head">${t("case.testData")}</h5>
+                  <div class="panel-body"><${TestDataBody} html=${tc.testDataHtml} /></div>
+                </section>`
               : null}
           </div>`
         : null}
@@ -1548,11 +1551,9 @@ const RUN_GLYPH = { passed: "✓", failed: "✗", skipped: "–", none: "?" } as
  */
 function LastRunLine({ run }: { run: LastRun }) {
   const label = t(`lastRun.${run.status}` as MessageKey);
-  return html`<p class=${`last-run last-run-${run.status}`}>
-    <span class="last-run-label">${t("lastRun.title")}</span>
+  return html`<p class=${`last-run last-run-${run.status}`} title=${t("lastRun.title")}>
     <span class="last-run-status"><span aria-hidden="true">${RUN_GLYPH[run.status]}</span> ${label}</span>
     ${run.status === "none" ? html`<span>${t("lastRun.noneNote")}</span>` : html`<span>${tn("lastRun.when", run.tests, { when: new Date(run.ran).toLocaleString(formattingLocale()) })}</span>`}
-    ${run.status === "failed" && run.message ? html`<span class="last-run-message" title=${run.message}>${run.message}</span>` : null}
   </p>`;
 }
 
@@ -1574,9 +1575,13 @@ function CaseSources({ sources, lastRun }: { sources: SourceSnippet[]; lastRun?:
       <button class="link-btn" type="button" onClick=${() => setViewing({ path: source.path, file: source.file, start: body.start, marks: [body, ...rows] })}>${t("source.viewFile")}</button>
     </span>`;
   };
-  return html`<section class="case-sources">
-    <h5 class="eyebrow">${t("case.source")}</h5>
-    ${lastRun ? html`<${LastRunLine} run=${lastRun} />` : null}
+  return html`<section class="case-sources panel">
+    <div class="panel-head panel-head-split">
+      <h5 class="eyebrow">${t("case.source")}</h5>
+      ${lastRun ? html`<${LastRunLine} run=${lastRun} />` : null}
+    </div>
+    ${lastRun?.status === "failed" && lastRun.message ? html`<p class="last-run-message" title=${lastRun.message}>${lastRun.message}</p>` : null}
+    <div class="panel-body">
     ${sources.length === 0
       ? html`<p class="source-missing">${t("case.sourceMissing")}</p>`
       : sources.map(
@@ -1619,6 +1624,7 @@ function CaseSources({ sources, lastRun }: { sources: SourceSnippet[]; lastRun?:
             ${source.helpers ? html`<${CalledHelpers} helpers=${source.helpers} />` : null}
           </figure>`
         )}
+    </div>
   </section>`;
 }
 

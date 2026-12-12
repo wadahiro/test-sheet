@@ -170,6 +170,7 @@ export const ja: Record<MessageKey, string> = {
   "case.link": "このテストケースへのリンクをコピー",
   "case.tagLink": "このタグに一致するテストケースを表示",
   "case.legacyMarker": "元のマーカー: {marker}",
+  "case.steps": "手順",
   "case.preconditions": "事前条件",
   "case.testData": "テストデータ",
   "entry.shown": "{total} 件中 {shown} 件を表示",
