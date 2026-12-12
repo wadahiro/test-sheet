@@ -470,3 +470,52 @@ class Spec : FunSpec({
   expect(unnamed[0].rows![0].bodyParameter).toBe("it");
   expect(several[0].rows![0].bodyParameter).toBeUndefined();
 });
+
+test("setup written directly around a test is kept, from the outer scope in", async () => {
+  const [found] = await snippets(
+    `class Spec : FunSpec({
+    beforeTest {
+        resetDatabase()
+    }
+    context("accounts") {
+        beforeEach { seed("demo-user") }
+        test("LOGIN-001: a session is issued") {
+            check()
+        }
+    }
+})`
+  );
+  expect(found[0].setup!.map((block) => block.code)).toEqual(["beforeTest {\n    resetDatabase()\n}", 'beforeEach { seed("demo-user") }']);
+});
+
+test("a JUnit @BeforeEach method is setup, and a block nested in a test is not", async () => {
+  const [[found], [nested]] = (
+    await indexed(
+      `class T {
+    @BeforeEach
+    void signIn() {
+        session = login();
+    }
+
+    @Test
+    @DisplayName("LOGIN-001 shown")
+    void shown() {
+        assertThat(session).isNotNull();
+    }
+
+    @Test
+    @DisplayName("LOGIN-002 nested")
+    void nested() {
+        run(() -> {
+            beforeEach { }
+        });
+    }
+}`,
+      ["LOGIN-001", "LOGIN-002"],
+      "T.java"
+    )
+  ).map((entry) => entry.snippets);
+  expect(found.setup).toHaveLength(1);
+  expect(found.setup![0].code).toContain("@BeforeEach");
+  expect(nested.setup?.every((block) => block.code.includes("@BeforeEach"))).toBe(true);
+});

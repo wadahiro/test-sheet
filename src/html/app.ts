@@ -1565,6 +1565,13 @@ function CaseSources({ sources }: { sources: SourceSnippet[] }) {
                     ${row.arguments && row.arguments.some((argument) => argument.at === undefined && !argument.written) ? html`<dl class="source-args">${row.arguments.map((argument) => html`<div key=${argument.name}><dt>${argument.name}</dt><dd>${argument.value}</dd></div>`)}</dl>` : null}`)}
                 </div>`
               : null}
+            ${source.setup?.length
+              ? html`<details class="source-setup">
+                  <summary>${t("source.setup", { count: source.setup.length })}</summary>
+                  <p class="source-setup-note">${t("source.setupNote")}</p>
+                  ${source.setup.map((block) => html`<pre key=${block.startLine}><${HighlightedCode} code=${block.code} file=${source.file} /></pre>${block.truncated ? html`<p class="source-truncated">${t("case.sourceTruncated")}</p>` : null}`)}
+                </details>`
+              : null}
             ${source.containers?.length ? html`<div class="source-containers">${source.containers.flatMap((container, i) => [i > 0 ? " › " : null, html`<span key=${i} title=${"call" in container ? container.call : undefined}>${containerText(container)}</span>`])}</div>` : null}
             <pre
               class=${assertionLines(source.code).length > 0 ? "has-asserts" : undefined}

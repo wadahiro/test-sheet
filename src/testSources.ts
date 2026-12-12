@@ -28,6 +28,20 @@ export interface SourceSnippet {
    * and its text is kept so the values the test runs with can be read without opening anything.
    */
   rows?: DataRow[];
+  /**
+   * Setup that runs before the test and is written in this file, directly inside the class or container the
+   * test sits in (`@BeforeEach`, Kotest's `beforeTest { }`), outermost first. Setup inherited from a parent
+   * class, an extension or a listener elsewhere is not here, so an empty list does not mean there is none.
+   */
+  setup?: SetupBlock[];
+}
+
+export interface SetupBlock {
+  startLine: number;
+  endLine: number;
+  code: string;
+  /** Only the start of a longer block is kept */
+  truncated: boolean;
 }
 
 export interface DataRow {
@@ -677,7 +691,9 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
 
       const truncated = range.end - range.start + 1 > MAX_SNIPPET_LINES;
       const end = truncated ? range.start + MAX_SNIPPET_LINES - 1 : range.end;
-      const containers = shape.braces.filter((pair) => contains(pair, shape!.starts[range.start])).flatMap((pair): SourceContainer[] => {
+      const enclosing = shape.braces.filter((pair) => contains(pair, shape!.starts[range.start]));
+      const setup = enclosing.flatMap((pair) => setupWithin(shape!, pair)).slice(0, MAX_SETUP_BLOCKS);
+      const containers = enclosing.flatMap((pair): SourceContainer[] => {
         const line = lineOf(shape!.starts, pair.open);
         const header = shape!.lines[line].slice(0, pair.open - shape!.starts[line]);
         const kotest = header.match(/^\s*"((?:\\.|[^"\\])*)"\s*-\s*$/) ?? header.match(/^\s*(?:context|describe|given|when|and)\s*\(\s*"((?:\\.|[^"\\])*)"\s*\)\s*$/);
@@ -693,6 +709,7 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
       });
       const snippet: SourceSnippet = {
         containers,
+        ...(setup.length > 0 ? { setup } : {}),
         title: plan.row ? dataTitle(file, shape, plan, id, files, shapes) : testTitle(shape.lines, range, id),
         ...(plan.row ? { rows: [rowOf(file, shape, plan, files, shapes)] } : {}),
         file: shown,
@@ -756,6 +773,29 @@ function rowOf(file: SourceFile, shape: FileShape, plan: SnippetPlan, files: Sou
   const bodyParameter = plan.lambda && bodyParameterOf(file.text.slice(plan.lambda.open + 1, plan.lambda.close));
   return {
     ...(arguments_ && bodyParameter ? { bodyParameter } : {}), startLine: row.start + 1, endLine: row.end + 1, code: lines.map((line) => line.slice(indent)).join("\n").trimEnd(), ...(arguments_ ? { arguments: arguments_ } : {}) };
+}
+
+const SETUP_KOTEST = /^\s*(?:beforeSpec|beforeContainer|beforeEach|beforeTest|beforeAny|beforeInvocation)\s*\{/;
+const SETUP_JUNIT = /@(?:BeforeEach|BeforeAll|BeforeClass|Before)\b/;
+const MAX_SETUP_LINES = 15;
+const MAX_SETUP_BLOCKS = 4;
+
+/** The setup blocks written directly inside `scope`, not in a block nested in it */
+function setupWithin(shape: FileShape, scope: BracketPair): SetupBlock[] {
+  const inside = shape.braces.filter((pair) => contains(scope, pair.open));
+  return inside
+    .filter((pair) => !inside.some((outer) => outer !== pair && contains(outer, pair.open)))
+    .flatMap((pair): SetupBlock[] => {
+      const line = lineOf(shape.starts, pair.open);
+      const lead = withLeadIn(shape.lines, { start: line, end: line });
+      const isSetup = SETUP_KOTEST.test(shape.lines[line]) || SETUP_JUNIT.test(shape.lines.slice(lead.start, line + 1).join("\n"));
+      if (!isSetup) return [];
+      const end = lineOf(shape.starts, pair.close);
+      const kept = Math.min(end, lead.start + MAX_SETUP_LINES - 1);
+      const lines = shape.lines.slice(lead.start, kept + 1);
+      const indent = Math.min(...lines.filter((text) => text.trim() !== "").map((text) => text.length - text.trimStart().length));
+      return [{ startLine: lead.start + 1, endLine: end + 1, code: lines.map((text) => text.slice(indent)).join("\n").trimEnd(), truncated: kept < end }];
+    });
 }
 
 const STRING = '"((?:\\\\.|[^"\\\\])*)"';

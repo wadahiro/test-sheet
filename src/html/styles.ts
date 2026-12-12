@@ -1836,6 +1836,10 @@ a.link-btn { text-decoration: none; }
 /* Zero width and inline-block, not absolute: an absolutely placed element is block level, and a selection would then copy a line break after it */
 .assert-mark { position: relative; display: inline-block; width: 0; height: 1.4em; vertical-align: top; overflow: visible; user-select: none; }
 .assert-mark::before { content: "✓"; position: absolute; top: 0; left: -18px; width: 14px; line-height: 1.4; color: var(--accent); font-family: system-ui, sans-serif; font-weight: 700; text-align: center; }
+.source-setup { margin: 0 0 6px; font-size: 0.8rem; color: var(--fg-muted); }
+.source-setup summary { cursor: pointer; }
+.source-setup-note { margin: 4px 0; }
+.source-setup pre { margin: 0 0 4px; }
 .source-row pre + pre { margin-top: 2px; }
 .source-snippet pre code { background: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hljs-keyword, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-selector-tag { color: var(--syn-keyword); }

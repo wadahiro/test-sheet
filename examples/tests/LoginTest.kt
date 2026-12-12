@@ -1,4 +1,9 @@
 class LoginTest {
+    @BeforeEach
+    fun resetSessions() {
+        sessions.clear()
+    }
+
     @Test
     @DisplayName("LOGIN-001 can log in with a valid ID and password")
     fun logsInWithValidCredentials() {

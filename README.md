@@ -259,7 +259,12 @@ are not part of the text: copying gives the code as written.
 In a test body, a line that states what is checked (`assertThat(…)`, `assertEquals(…)`, `verify(…)`, `shouldBe …`, `should…`) has a ✓ in
 the left margin, so a reviewer can read just those lines against the case's expected results. Lines are recognised by
 the name of the call, so a home-grown assertion helper with another name is not marked, and a body with no mark
-may check through a helper it calls. Such a test is named from its row where that can be read without running it:
+may check through a helper it calls.
+
+Setup that runs before the test and is written in the same file, directly inside the class or container the test
+sits in (`@BeforeEach`, `@BeforeAll`, Kotest's `beforeTest { }`, `beforeEach { }`, `beforeSpec { }`), is listed in a
+collapsed section above the code, so it can be read against the case's preconditions. Setup inherited from a parent
+class or added by an extension or listener elsewhere is not found, so an empty list does not mean there is none. Such a test is named from its row where that can be read without running it:
 a property (`withTests(Row::title, ROWS)`, `{ it.title }`, `{ row -> row.title }`) or a string template over
 properties (`{ "${it.id}: ${it.title} (${it.days} days)" }`) whose values are written in the row as string or
 number literals, with the case ID it starts with dropped. Anything else, such as a function (`::leafName`) or a
