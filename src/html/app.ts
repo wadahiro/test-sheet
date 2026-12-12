@@ -2521,6 +2521,9 @@ function scopeColumnSizes(result: boolean): string {
   return ["max-content", "minmax(12rem, 1fr)", "fit-content(9rem)", "max-content", "fit-content(16rem)", ...(result ? ["max-content"] : [])].join(" ");
 }
 
+/** How tall the pinned group heading is; the stylesheet sizes it from the same number (--scope-pin-size) */
+const PIN_HEIGHT = 32;
+
 function ScopeTable({
   rows,
   depth,
@@ -2553,13 +2556,61 @@ function ScopeTable({
     const row = overviewRowById(tcId);
     if (row?.tc.pattern) setRevealed((current) => new Set(current).add(`${row.keys.category}\u0000${row.tc.pattern!.group}`));
   };
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [pins, setPins] = useState<{ kind: "section" | "group"; name: string; count: string }[]>([]);
+  useEffect(() => {
+    const slot = slotRef.current;
+    const table = slot?.nextElementSibling;
+    if (plan || !slot || !(table instanceof HTMLTableElement)) return;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      let line = parseFloat(getComputedStyle(slot).top);
+      const found: { kind: "section" | "group"; name: string; count: string }[] = [];
+      const bottomOf = (element: Element | undefined | null, fallback: number) => element?.getBoundingClientRect().bottom ?? fallback;
+      const tableEnd = table.getBoundingClientRect().bottom;
+      const sections = [...table.querySelectorAll<HTMLElement>("tr.scope-group:not(.scope-subgroup)")];
+      let sectionEnd = tableEnd;
+      let section: HTMLElement | undefined;
+      sections.forEach((heading, i) => {
+        if (heading.getBoundingClientRect().bottom > line + 1) return;
+        section = heading;
+        sectionEnd = i + 1 < sections.length ? sections[i + 1].getBoundingClientRect().top : tableEnd;
+      });
+      if (section && sectionEnd > line + PIN_HEIGHT) {
+        found.push({ kind: "section", name: section.querySelector("a")?.textContent ?? "", count: "" });
+        line += PIN_HEIGHT;
+      }
+      let group: { name: string; count: string } | null = null;
+      for (const heading of table.querySelectorAll<HTMLElement>("tr.scope-subgroup")) {
+        if (heading.getBoundingClientRect().bottom > line + 1) break;
+        const members = [...table.querySelectorAll<HTMLElement>("tbody.case-grouped")].filter((body) => body.dataset.group === heading.dataset.group);
+        const end = bottomOf(members.at(-1), 0);
+        group = end > line + PIN_HEIGHT ? { name: heading.querySelector("span")?.textContent ?? "", count: heading.querySelector(".scope-subgroup-count")?.textContent ?? "" } : null;
+      }
+      if (group) found.push({ kind: "group", ...group });
+      setPins((current) => (current.length === found.length && current.every((pin, i) => pin.name === found[i].name && pin.count === found[i].count && pin.kind === found[i].kind) ? current : found));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [plan, rows, revealed]);
   const sectionCount = new Set(rows.map((row) => row.keys.category)).size;
   // A suite with a single section would just repeat its own page title
   const showGroups = !(depth === OVERVIEW_LEVELS.length - 1 && sectionCount === 1);
 
   return html`
     <${RevealPatternsContext.Provider} value=${revealOf}>
-    <table class=${"overview-table scope-table" + (plan ? " plan-table" : "")} style=${plan ? undefined : `--scope-cols: ${scopeColumnSizes(!!progress)}`}>
+    ${plan ? null : html`<div class="group-pin-slot" ref=${slotRef} aria-hidden="true">${pins.map((pin) => html`<div class=${"group-pin group-pin-" + pin.kind} key=${pin.kind}><span>${pin.name}</span>${pin.count ? html`<span class="scope-subgroup-count">${pin.count}</span>` : null}</div>`)}</div>`}
+    <table class=${"overview-table scope-table" + (plan ? " plan-table" : "")} style=${plan ? undefined : `--scope-cols: ${scopeColumnSizes(!!progress)}; --scope-pin-n: ${pins.length}`}>
       <thead>
         <tr>
           ${plan && planSelect
@@ -2615,7 +2666,7 @@ function ScopeTable({
                   const shown = listed.filter((other) => other.group === group && !other.rest).length;
                   const whole = revealed.has(group);
                   return html`<tbody key=${"entry:" + group}>
-                    <tr class="scope-group scope-subgroup">
+                    <tr class="scope-group scope-subgroup" data-group=${group}>
                       <th colspan=${span}>
                         <span>${entry.groupName}</span>
                         ${shown >= entry.total ? html`<span class="scope-subgroup-count">${tn("scope.count", entry.total, { count: entry.total })}</span>` : null}
@@ -2629,7 +2680,7 @@ function ScopeTable({
                 })()
               : null}
             ${plan
-              ? html`<tbody key=${row.tcId} class=${"case" + (open ? " case-open" : "") + (group !== null ? " case-grouped" : "")}>
+              ? html`<tbody key=${row.tcId} class=${"case" + (open ? " case-open" : "") + (group !== null ? " case-grouped" : "")} data-group=${group ?? undefined}>
                   <${IndexRow} ...${rowProps} result=${undefined} />
                   ${open
                     ? html`<tr class="row-detail">
@@ -2642,8 +2693,8 @@ function ScopeTable({
                     : null}
                 </tbody>`
               : open
-                ? html`<${OpenCase} key=${row.tcId} ...${rowProps} grouped=${group !== null} span=${span} fallback=${progress ? (progress.get(row.tcId) ?? null) : undefined} />`
-                : html`<tbody key=${row.tcId} class=${"case" + (rest ? " case-rest" : "") + (group !== null ? " case-grouped" : "")} id=${testCaseAnchorId(row.tcId)}>
+                ? html`<${OpenCase} key=${row.tcId} ...${rowProps} group=${group} span=${span} fallback=${progress ? (progress.get(row.tcId) ?? null) : undefined} />`
+                : html`<tbody key=${row.tcId} class=${"case" + (rest ? " case-rest" : "") + (group !== null ? " case-grouped" : "")} data-group=${group ?? undefined} id=${testCaseAnchorId(row.tcId)}>
                     <${IndexRow} ...${rowProps} result=${progress ? (progress.get(row.tcId) ?? null) : undefined} sticky=${true} />
                   </tbody>`}
           `;
@@ -2665,9 +2716,9 @@ function OpenCase({
   expand,
   span,
   fallback,
-  grouped,
+  group,
 }: {
-  grouped: boolean;
+  group: string | null;
   row: OverviewRow;
   onTag: (tag: string) => void;
   query: string;
@@ -2683,7 +2734,7 @@ function OpenCase({
     ? { outcome: caseOutcome(run.results), marked: run.results.filter((result) => result !== "").length, total: run.results.length }
     : fallback;
   return html`
-    <tbody class=${"case case-open" + (grouped ? " case-grouped" : "")} id=${testCaseAnchorId(row.tc._tcId)}>
+    <tbody class=${"case case-open" + (group !== null ? " case-grouped" : "")} data-group=${group ?? undefined} id=${testCaseAnchorId(row.tc._tcId)}>
       <${IndexRow}
         row=${row}
         onTag=${onTag}

@@ -1004,7 +1004,7 @@ body {
 .scope-table:not(.plan-table) > thead > tr > th { box-sizing: border-box; height: var(--scope-thead-h); }
 .scope-table:not(.plan-table) .overview-row.sticky-row {
   position: sticky;
-  top: calc(var(--stick-top) + var(--filter-h) + var(--scope-thead-h));
+  top: calc(var(--stick-top) + var(--filter-h) + var(--scope-thead-h) + var(--scope-pin-h));
   z-index: 8;
 }
 /* A section's heading row clears the same stack. A case's row does not: jumpToId nudges by its sticky top, and a margin as well would count it twice */
@@ -1365,6 +1365,18 @@ a.link-btn { text-decoration: none; }
 .scope-table .scope-subgroup th { box-shadow: inset 3px 0 0 var(--border-strong); }
 .scope-table .case-grouped:not(.case-open) > .overview-row > td:first-child { padding-left: 24px; box-shadow: inset 3px 0 0 var(--border-strong); }
 .scope-table .case-grouped.case-open > .overview-row > td:first-child { padding-left: 24px; }
+/*
+ * A group's heading is in its own tbody, so a sticky heading there would let go at once. This slot is a
+ * zero-height sticky element that carries a copy of the heading while the group is in view, and the open
+ * case's sticky row sits one pin lower meanwhile.
+ */
+.scope-table-wrap { --scope-pin-size: 32px; }
+.group-pin-slot { --scope-thead-h: 38px; --scope-pin-size: 32px; position: sticky; z-index: 9; top: calc(var(--stick-top) + var(--filter-h) + var(--scope-thead-h)); height: 0; }
+.group-pin { box-sizing: border-box; display: flex; align-items: center; height: var(--scope-pin-size); padding: 0 10px 0 24px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); box-shadow: inset 3px 0 0 var(--border-strong); color: var(--fg-muted); font-size: 0.8rem; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.group-pin > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.group-pin .scope-subgroup-count { flex: 0 0 auto; }
+.scope-table:not(.plan-table) { --scope-pin-h: calc(var(--scope-pin-n, 0) * var(--scope-pin-size, 32px)); }
+.group-pin-section { padding-left: 10px; box-shadow: none; font-weight: 600; }
 .scope-subgroup-count { margin-left: 12px; font-weight: 400; }
 .scope-subgroup .link-btn { margin-left: 8px; }
 /* Set apart by a hatch like an inactive case's and muted text; opacity would take the text under its contrast ratio */
@@ -1404,7 +1416,7 @@ a.link-btn { text-decoration: none; }
 }
 
 @container scope-table (max-width: 600px) {
-  .scope-table:not(.plan-table) { --scope-thead-h: 0px; }
+  .scope-table:not(.plan-table), .group-pin-slot { --scope-thead-h: 0px; }
   .scope-table,
   .scope-table > tbody,
   .scope-table > tbody > tr,
