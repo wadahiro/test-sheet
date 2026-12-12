@@ -1065,16 +1065,13 @@ function PatternTable({ tc }: { tc: TestCase }) {
   const keys = [...new Set(siblings.flatMap((sibling) => Object.keys(sibling.pattern!.values)))];
   const differs = (key: string) => new Set(siblings.map((sibling) => sibling.pattern!.values[key] ?? "")).size > 1;
   const position = tc.pattern!.index;
-  const open = (other: TestCase | undefined, label: string, children: ComponentChildren, className = "link-btn") => {
-    if (!other) return html`<button class=${className} disabled=${true} aria-label=${label}>${children}</button>`;
-    return nav?.order.includes(other._tcId)
-      ? html`<button class=${className} title=${label} aria-label=${label} onClick=${() => nav.go(other._tcId)}>${children}</button>`
-      : html`<a class=${className} title=${label} aria-label=${label} href=${testCaseHash(other._tcId)}>${children}</a>`;
-  };
+  const open = (other: TestCase, label: string, children: ComponentChildren) =>
+    nav?.order.includes(other._tcId)
+      ? html`<button class="link-btn" title=${label} aria-label=${label} onClick=${() => nav.go(other._tcId)}>${children}</button>`
+      : html`<a class="link-btn" title=${label} aria-label=${label} href=${testCaseHash(other._tcId)}>${children}</a>`;
   return html`<section class="pattern-table-wrap">
     <h5 class="eyebrow">
       ${t("pattern.title", { n: position + 1, total: siblings.length, name: tc.pattern!.groupName })}
-      <span class="pattern-step">${open(siblings[position - 1], t("pattern.prev"), "‹", "icon-btn")}${open(siblings[position + 1], t("pattern.next"), "›", "icon-btn")}</span>
     </h5>
     <table class="pattern-table">
       <thead><tr><th>${t("pattern.id")}</th>${keys.map((key) => html`<th key=${key} class=${differs(key) ? "" : "pattern-same"}>${key}</th>`)}</tr></thead>

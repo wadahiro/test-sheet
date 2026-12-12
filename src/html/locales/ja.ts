@@ -176,8 +176,6 @@ export const ja: Record<MessageKey, string> = {
   "entry.showRest": "残りも表示",
   "entry.hideRest": "残りを隠す",
   "pattern.title": "パターン {n} / {total}: {name}",
-  "pattern.prev": "前のパターン",
-  "pattern.next": "次のパターン",
   "pattern.id": "ID",
   "pattern.open": "{id} を開く",
   "case.note": "備考",

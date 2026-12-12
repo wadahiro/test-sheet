@@ -1887,7 +1887,6 @@ a.link-btn { text-decoration: none; }
 }
 
 .pattern-table-wrap { font-size: 0.85rem; overflow-x: auto; }
-.pattern-step { margin-left: 8px; text-transform: none; letter-spacing: 0; }
 .pattern-table { border-collapse: collapse; margin: 4px 0; }
 .pattern-table th,
 .pattern-table td { border: 1px solid var(--border); padding: 3px 10px; text-align: left; vertical-align: top; }

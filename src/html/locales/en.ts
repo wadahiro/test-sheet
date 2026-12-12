@@ -187,8 +187,6 @@ export const en = {
   "entry.showRest": "Show the rest",
   "entry.hideRest": "Hide the rest",
   "pattern.title": "Pattern {n} of {total}: {name}",
-  "pattern.prev": "Previous pattern",
-  "pattern.next": "Next pattern",
   "pattern.id": "ID",
   "pattern.open": "Open {id}",
   "case.note": "Note",
