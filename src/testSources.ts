@@ -27,7 +27,19 @@ export interface SourceSnippet {
    * over data. The code is then only the test; the row is for the viewer to open and mark in its table,
    * and its text is kept so the values the test runs with can be read without opening anything.
    */
-  rows?: { startLine: number; endLine: number; code: string }[];
+  rows?: DataRow[];
+}
+
+export interface DataRow {
+  startLine: number;
+  endLine: number;
+  code: string;
+  /**
+   * What each argument of the row's constructor call is, by the name its parameter has in the type's declaration,
+   * so a reader can tell which value `case.password` reads. Absent unless the type is declared in the code that
+   * was read and every argument could be named.
+   */
+  arguments?: { name: string; value: string }[];
 }
 
 /** What a test sits inside, outermost first: a named container, or a call that makes one container per element of some data */
@@ -643,7 +655,7 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
       const seen = taken.get(id) ?? [];
       const same = seen.find((other) => range.start >= other.range.start && range.end <= other.range.end);
       if (same) {
-        const more = plan.row && rowOf(shape, plan.row);
+        const more = plan.row && rowOf(file, shape, plan, files, shapes);
         if (more && !same.snippet.rows?.some((row) => row.startLine === more.startLine && row.endLine === more.endLine)) same.snippet.rows = [...(same.snippet.rows ?? []), more];
         continue;
       }
@@ -667,7 +679,7 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
       const snippet: SourceSnippet = {
         containers,
         title: plan.row ? dataTitle(file, shape, plan, id, files, shapes) : testTitle(shape.lines, range, id),
-        ...(plan.row ? { rows: [rowOf(shape, plan.row)] } : {}),
+        ...(plan.row ? { rows: [rowOf(file, shape, plan, files, shapes)] } : {}),
         file: shown,
         path: posix.join(file.shownBase, shown),
         startLine: range.start + 1,
@@ -685,10 +697,29 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
 /** A row of data is short; one that is not (a multi-line constructor call) keeps its start, and the viewer has the rest */
 const MAX_ROW_LINES = 6;
 
-function rowOf(shape: FileShape, row: { start: number; end: number }): { startLine: number; endLine: number; code: string } {
+/** The arguments of a row written as a call of a declared type (`Rejected("ID", "Ab1")`), named by that type's parameters */
+function rowArguments(file: SourceFile, shape: FileShape, element: BracketPair | undefined, files: SourceFile[], shapes: Map<SourceFile, FileShape>): DataRow["arguments"] {
+  if (!element) return undefined;
+  const typeName = file.text.slice(shape.starts[lineOf(shape.starts, element.open)], element.open).match(/\b([A-Z]\w*)\s*$/)?.[1];
+  const type = typeName ? typeDeclaration(typeName, file, files, shapes) : undefined;
+  if (!type) return undefined;
+  const parameters = constructorParameters(type);
+  const given = splitArguments(withoutComments(file.text.slice(element.open + 1, element.close)));
+  if (given.length === 0 || given.length > parameters.length || parameters.some((name) => name === undefined)) return undefined;
+  let position = 0;
+  const named = given.map((argument) => {
+    const own = argument.match(/^(\w+)\s*=(?!=)\s*([\s\S]*)$/);
+    return own ? { name: own[1], value: own[2] } : { name: parameters[position++]!, value: argument };
+  });
+  return named.every((pair) => parameters.includes(pair.name)) ? named : undefined;
+}
+
+function rowOf(file: SourceFile, shape: FileShape, plan: SnippetPlan, files: SourceFile[], shapes: Map<SourceFile, FileShape>): DataRow {
+  const row = plan.row!;
   const lines = shape.lines.slice(row.start, Math.min(row.end, row.start + MAX_ROW_LINES - 1) + 1);
   const indent = Math.min(...lines.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length));
-  return { startLine: row.start + 1, endLine: row.end + 1, code: lines.map((line) => line.slice(indent)).join("\n").trimEnd() };
+  const arguments_ = rowArguments(file, shape, plan.element, files, shapes);
+  return { startLine: row.start + 1, endLine: row.end + 1, code: lines.map((line) => line.slice(indent)).join("\n").trimEnd(), ...(arguments_ ? { arguments: arguments_ } : {}) };
 }
 
 const STRING = '"((?:\\\\.|[^"\\\\])*)"';

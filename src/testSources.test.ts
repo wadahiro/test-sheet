@@ -404,3 +404,33 @@ test("a multi-line string name that heads several IDs is the test's name, not a 
     }
   }
 });
+
+test("a row written as a call of a declared type has its arguments named by the type's parameters", async () => {
+  const [byPosition, byName] = await snippets(
+    `data class Row(val id: String, val password: String, val days: Int)
+class Spec : FunSpec({
+    withData(
+        Row("LOGIN-001", "Ab1", 30),
+        Row(id = "LOGIN-002", days = 90, password = "Password"),
+    ) { row -> check(row) }
+})`,
+    ["LOGIN-001", "LOGIN-002"]
+  );
+  expect(byPosition[0].rows![0].arguments).toEqual([
+    { name: "id", value: '"LOGIN-001"' },
+    { name: "password", value: '"Ab1"' },
+    { name: "days", value: "30" },
+  ]);
+  expect(byName[0].rows![0].arguments).toEqual([
+    { name: "id", value: '"LOGIN-002"' },
+    { name: "days", value: "90" },
+    { name: "password", value: '"Password"' },
+  ]);
+});
+
+test("a row of a type that is not declared in the code read gets no names, rather than guessed ones", async () => {
+  const [found] = await snippets(`class Spec : FunSpec({
+    withData(Row("LOGIN-001", "Ab1")) { row -> check(row) }
+})`);
+  expect(found[0].rows![0].arguments).toBeUndefined();
+});

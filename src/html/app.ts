@@ -1502,7 +1502,8 @@ function CaseSources({ sources }: { sources: SourceSnippet[] }) {
             ${source.rows?.length
               ? html`<div class="source-row">
                   <span class="source-row-label">${t("source.row")}</span>
-                  ${source.rows.map((row) => html`<pre key=${row.startLine}><${HighlightedCode} code=${row.code} file=${source.file} /></pre>`)}
+                  ${source.rows.map((row) => html`<pre key=${row.startLine}><${HighlightedCode} code=${row.code} file=${source.file} /></pre>
+                    ${row.arguments ? html`<dl class="source-args">${row.arguments.map((argument) => html`<div key=${argument.name}><dt>${argument.name}</dt><dd>${argument.value}</dd></div>`)}</dl>` : null}`)}
                 </div>`
               : null}
             ${source.containers?.length ? html`<div class="source-containers">${source.containers.flatMap((container, i) => [i > 0 ? " › " : null, html`<span key=${i} title=${"call" in container ? container.call : undefined}>${containerText(container)}</span>`])}</div>` : null}

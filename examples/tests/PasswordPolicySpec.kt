@@ -1,3 +1,5 @@
+data class Rejected(val id: String, val password: String)
+
 class PasswordPolicySpec : FunSpec({
     context("rejected passwords") {
         withData(

@@ -45,7 +45,7 @@ class PasswordExpirySpec : FunSpec({
 | Case | Shown |
 |---|---|
 | `PWPOLICY-001` | the `test("...")` block, titled "a strong password is accepted" (ID dropped) |
-| `PWPOLICY-REJECT-0N` | the `Rejected(...)` row as **This case's data**, above the `withData` body, with "rejected passwords" above it as its container |
+| `PWPOLICY-REJECT-0N` | the `Rejected(...)` row as **This case's data**, above the `withData` body, with "rejected passwords" above it as its container, and under the row `id = "…"` `password = "…"`, so `row.password` in the body can be matched to its value |
 | `PWPOLICY-EXPIRE-0N` | the `Plan(...)` row above the test, and a title taken from the row's `title`: "a trial password expires" |
 
 The YAML for the data-driven cases says in words what each row means (see the Java page for one); the page
@@ -56,6 +56,9 @@ puts those words and the code row side by side in the pattern table.
 - **Data-driven: a typed row class with literal values, the ID first, one row per line**, passed straight to
   `withData(...)` or kept in a variable in the same file and given to `withData(ROWS)`, `withTests(ROWS)`,
   `withContexts(ROWS)` or a loop (`ROWS.forEach { }`). The trailing comma keeps rows to one line each.
+- **Declare the row class in a file `--tests` reads** (the same file is simplest). The page names each argument of
+  the row by the class's parameter names (`password = "Ab1"`); without the declaration, or when an argument
+  cannot be matched, only the raw row is shown.
 - **Give the row a `title` and name the test from it**: `withTests(Plan::title, PLANS)`,
   `withTests({ "${it.id}: ${it.title}" }, PLANS)`. When the values are string or number literals in the row,
   the page shows the title as a sentence for each case. A plain `withData(Row(...))` has no title; the YAML

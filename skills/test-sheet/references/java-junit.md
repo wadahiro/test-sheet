@@ -72,6 +72,8 @@ parameterized_tests:
 
 - **Data-driven: `@CsvSource`, ID in the first column, one row per line.** Each line is a row the page
   can show. A row that wraps over several lines is cut after 6.
+- **`@CsvSource` rows have no parameter names on the page**: it shows the raw line. Keep the method's parameter
+  names (`String id, String password`) in the same order as the columns, so the code below reads against it.
 - **Single value: `@ValueSource(strings = {"ID"})`** works, for one ID per test.
 - **Do not use `@MethodSource` for rows that carry the ID.** The page then shows the provider's lines
   around the ID, not the test, and no row. If a provider is unavoidable, also put the ID in the test's
