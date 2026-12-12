@@ -2519,11 +2519,7 @@ function ScopeTable({
                   </tbody>`;
                 })()
               : null}
-            ${rest
-              ? html`<tbody key=${row.tcId} class="case case-rest" id=${testCaseAnchorId(row.tcId)}>
-                  <${IndexRow} ...${rowProps} expand=${undefined} result=${undefined} />
-                </tbody>`
-              : plan
+            ${plan
               ? html`<tbody key=${row.tcId} class=${"case" + (open ? " case-open" : "")}>
                   <${IndexRow} ...${rowProps} result=${undefined} />
                   ${open
@@ -2538,7 +2534,7 @@ function ScopeTable({
                 </tbody>`
               : open
                 ? html`<${OpenCase} key=${row.tcId} ...${rowProps} span=${span} fallback=${progress ? (progress.get(row.tcId) ?? null) : undefined} />`
-                : html`<tbody key=${row.tcId} class="case" id=${testCaseAnchorId(row.tcId)}>
+                : html`<tbody key=${row.tcId} class=${"case" + (rest ? " case-rest" : "")} id=${testCaseAnchorId(row.tcId)}>
                     <${IndexRow} ...${rowProps} result=${progress ? (progress.get(row.tcId) ?? null) : undefined} sticky=${true} />
                   </tbody>`}
           `;
