@@ -396,6 +396,9 @@ interface CaseNav {
 
 const CaseNavContext = createContext<CaseNav | null>(null);
 
+/** Lists the other patterns of an entry beside the rows a filter let through, so one of them can be opened in place */
+const RevealPatternsContext = createContext<((tcId: string) => void) | null>(null);
+
 type StepResult = "" | "p" | "f";
 
 interface StoredRun {
@@ -1062,6 +1065,7 @@ function patternSiblings(tc: TestCase): TestCase[] {
  */
 function PatternTable({ tc }: { tc: TestCase }) {
   const nav = useContext(CaseNavContext);
+  const reveal = useContext(RevealPatternsContext);
   const siblings = patternSiblings(tc);
   const keys = [...new Set(siblings.flatMap((sibling) => Object.keys(sibling.pattern!.values)))];
   const differs = (key: string) => new Set(siblings.map((sibling) => sibling.pattern!.values[key] ?? "")).size > 1;
@@ -1070,8 +1074,8 @@ function PatternTable({ tc }: { tc: TestCase }) {
   const codeOf = (sibling: TestCase): string => (sibling.sources ?? []).flatMap((source) => (source.rows ?? []).map((row) => row.code)).join("\n");
   const hasCode = siblings.some((sibling) => codeOf(sibling) !== "");
   const open = (other: TestCase, label: string, children: ComponentChildren) =>
-    nav?.order.includes(other._tcId)
-      ? html`<button class="link-btn" title=${label} aria-label=${label} onClick=${() => nav.go(other._tcId)}>${children}</button>`
+    nav
+      ? html`<button class="link-btn" title=${label} aria-label=${label} onClick=${() => { if (!nav.order.includes(other._tcId)) reveal?.(other._tcId); nav.go(other._tcId); }}>${children}</button>`
       : html`<a class="link-btn" title=${label} aria-label=${label} href=${testCaseHash(other._tcId)}>${children}</a>`;
   return html`<section class="pattern-table-wrap">
     <h5 class="eyebrow">
@@ -2446,11 +2450,16 @@ function ScopeTable({
   const headerState = tickState(planSelect?.listedIds ?? []);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const listed = plan ? rows.map((row) => ({ row, rest: false, group: null })) : listRows(rows, revealed);
+  const revealOf = (tcId: string) => {
+    const row = overviewRowById(tcId);
+    if (row?.tc.pattern) setRevealed((current) => new Set(current).add(`${row.keys.category}\u0000${row.tc.pattern!.group}`));
+  };
   const sectionCount = new Set(rows.map((row) => row.keys.category)).size;
   // A suite with a single section would just repeat its own page title
   const showGroups = !(depth === OVERVIEW_LEVELS.length - 1 && sectionCount === 1);
 
   return html`
+    <${RevealPatternsContext.Provider} value=${revealOf}>
     <table class=${"overview-table scope-table" + (plan ? " plan-table" : "")} style=${plan ? undefined : `--scope-cols: ${scopeColumnSizes(!!progress)}`}>
       <thead>
         <tr>
@@ -2540,6 +2549,7 @@ function ScopeTable({
           `;
         })}
     </table>
+    </${RevealPatternsContext.Provider}>
   `;
 }
 
