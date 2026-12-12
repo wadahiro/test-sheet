@@ -252,7 +252,9 @@ row marked, and **View whole file** opens it on the test with the row marked as 
 When the row is a call of a type declared in the code `--tests` read (`Rejected("LOGIN-001", "Ab1")` and
 `data class Rejected(val id: String, val password: String)`), each value is labelled with its parameter's name in
 front of it, as an editor shows parameter hints (`Rejected(id: "LOGIN-001", password: "Ab1")`), so a name used
-in the test body can be matched to its value. The labels are not part of the text: copying the row gives the code as written. Such a test is named from its row where that can be read without running it:
+in the test body can be matched to its value. Where the body reads a property of the row (`case.password` in
+`{ case -> … }`, or `it.password`), the value it has for this case is drawn after it as a chip. The labels and chips
+are not part of the text: copying gives the code as written. Such a test is named from its row where that can be read without running it:
 a property (`withTests(Row::title, ROWS)`, `{ it.title }`, `{ row -> row.title }`) or a string template over
 properties (`{ "${it.id}: ${it.title} (${it.days} days)" }`) whose values are written in the row as string or
 number literals, with the case ID it starts with dropped. Anything else, such as a function (`::leafName`) or a

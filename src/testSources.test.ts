@@ -455,3 +455,18 @@ test("a row of a type that is not declared in the code read gets no names, rathe
 })`);
   expect(found[0].rows![0].arguments).toBeUndefined();
 });
+
+test("the name a test body gives its row is kept, so the page can show the row's values where the body reads them", async () => {
+  const [named, unnamed, several] = await snippets(
+    `data class Row(val id: String, val password: String)
+class Spec : FunSpec({
+    withData(Row("LOGIN-001", "Ab1")) { row -> check(row.password) }
+    withData(Row("LOGIN-002", "Ab2")) { check(it.password) }
+    withData(Row("LOGIN-003", "Ab3")) { a, b -> check(a) }
+})`,
+    ["LOGIN-001", "LOGIN-002", "LOGIN-003"]
+  );
+  expect(named[0].rows![0].bodyParameter).toBe("row");
+  expect(unnamed[0].rows![0].bodyParameter).toBe("it");
+  expect(several[0].rows![0].bodyParameter).toBeUndefined();
+});

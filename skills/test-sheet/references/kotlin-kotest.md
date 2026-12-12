@@ -45,7 +45,7 @@ class PasswordExpirySpec : FunSpec({
 | Case | Shown |
 |---|---|
 | `PWPOLICY-001` | the `test("...")` block, titled "a strong password is accepted" (ID dropped) |
-| `PWPOLICY-REJECT-0N` | the `Rejected(...)` row as **This case's data**, above the `withData` body, with "rejected passwords" above it as its container, with each value labelled in front by its parameter name (`Rejected(id: "…", password: "…")`), so `row.password` in the body can be matched to its value |
+| `PWPOLICY-REJECT-0N` | the `Rejected(...)` row as **This case's data**, above the `withData` body, with "rejected passwords" above it as its container, with each value labelled in front by its parameter name (`Rejected(id: "…", password: "…")`), so `row.password` in the body can be matched to its value, and the value drawn as a chip after `row.password` in the body itself |
 | `PWPOLICY-EXPIRE-0N` | the `Plan(...)` row above the test, and a title taken from the row's `title`: "a trial password expires" |
 
 The YAML for the data-driven cases says in words what each row means (see the Java page for one); the page
@@ -59,6 +59,8 @@ puts those words and the code row side by side in the pattern table.
 - **Declare the row class in a file `--tests` reads** (the same file is simplest). The page names each argument of
   the row by the class's parameter names (`password: "Ab1"` drawn in front of the value, like an editor's hint); without the declaration, or when an argument
   cannot be matched, only the raw row is shown.
+- **Read the row through a named lambda parameter or `it`** (`{ row -> check(row.password) }`): the page draws the
+  case's value after each `row.password` in the body. A lambda with several or typed parameters gets no chips.
 - **Give the row a `title` and name the test from it**: `withTests(Plan::title, PLANS)`,
   `withTests({ "${it.id}: ${it.title}" }, PLANS)`. When the values are string or number literals in the row,
   the page shows the title as a sentence for each case. A plain `withData(Row(...))` has no title; the YAML

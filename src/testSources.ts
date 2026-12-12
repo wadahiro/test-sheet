@@ -39,6 +39,8 @@ export interface DataRow {
    * so a reader can tell which value `case.password` reads. Absent unless the type is declared in the code that
    * was read and every argument could be named.
    */
+  /** The name the test body gives the row (`case` in `{ case -> … }`, `it` when it names none), to find where the body reads it */
+  bodyParameter?: string;
   arguments?: {
     name: string;
     value: string;
@@ -739,12 +741,21 @@ function rowArguments(file: SourceFile, shape: FileShape, element: BracketPair |
   return named.every((pair) => parameters.includes(pair.name)) ? named.map((pair) => (pair.at === undefined ? { name: pair.name, value: pair.value, ...("written" in pair ? { written: true } : {}) } : pair)) : undefined;
 }
 
+/** `case` for `{ case -> … }`, `it` for a lambda that names nothing, and nothing for several parameters or a typed one */
+function bodyParameterOf(body: string): string | undefined {
+  const header = body.match(/^\s*([^{}\n]*?)->/)?.[1].trim();
+  if (header === undefined) return "it";
+  return /^\w+$/.test(header) ? header : undefined;
+}
+
 function rowOf(file: SourceFile, shape: FileShape, plan: SnippetPlan, files: SourceFile[], shapes: Map<SourceFile, FileShape>): DataRow {
   const row = plan.row!;
   const lines = shape.lines.slice(row.start, Math.min(row.end, row.start + MAX_ROW_LINES - 1) + 1);
   const indent = Math.min(...lines.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length));
   const arguments_ = rowArguments(file, shape, plan.element, files, shapes, { first: row.start, lines, indent });
-  return { startLine: row.start + 1, endLine: row.end + 1, code: lines.map((line) => line.slice(indent)).join("\n").trimEnd(), ...(arguments_ ? { arguments: arguments_ } : {}) };
+  const bodyParameter = plan.lambda && bodyParameterOf(file.text.slice(plan.lambda.open + 1, plan.lambda.close));
+  return {
+    ...(arguments_ && bodyParameter ? { bodyParameter } : {}), startLine: row.start + 1, endLine: row.end + 1, code: lines.map((line) => line.slice(indent)).join("\n").trimEnd(), ...(arguments_ ? { arguments: arguments_ } : {}) };
 }
 
 const STRING = '"((?:\\\\.|[^"\\\\])*)"';

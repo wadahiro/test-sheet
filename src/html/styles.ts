@@ -1812,7 +1812,25 @@ a.link-btn { text-decoration: none; }
 .source-args dt::after { content: " ="; }
 .source-args dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95em; line-height: inherit; overflow-wrap: anywhere; }
 /* Drawn like an editor's parameter hint: smaller and muted, and not part of the text, so copying yields the code as written */
-.arg-hint::before { content: attr(data-hint) ": "; color: var(--fg-muted); font-family: system-ui, sans-serif; font-size: 0.8em; font-style: italic; margin-right: 0.15em; user-select: none; }
+.arg-hint::before { content: attr(data-hint) ": "; color: var(--fg-muted); font-family: system-ui, sans-serif; font-size: 0.9em; font-style: italic; margin-right: 0.2em; user-select: none; }
+/* The value a row gives a name the body reads, after it: a chip, so it is not mistaken for code */
+.value-hint::after {
+  content: attr(data-value);
+  display: inline-block;
+  max-width: 28ch;
+  margin-left: 0.4em;
+  padding: 0 0.4em;
+  overflow: hidden;
+  vertical-align: bottom;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg-muted);
+  font-size: 0.9em;
+  user-select: none;
+}
 .source-row pre + pre { margin-top: 2px; }
 .source-snippet pre code { background: none; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hljs-keyword, .hljs-built_in, .hljs-type, .hljs-literal, .hljs-selector-tag { color: var(--syn-keyword); }
