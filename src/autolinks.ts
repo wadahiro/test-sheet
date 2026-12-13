@@ -3,6 +3,7 @@
 // numbers lead. A tracker that moves then needs one edit, not one per case.
 
 import type { MarkedExtension, Tokens } from "marked";
+import { REGEX_SPECIALS, standsAlone } from "./caseReferences";
 import { warn as reportWarning } from "./warnings";
 
 export interface AutolinkRule {
@@ -16,7 +17,6 @@ export interface AutolinkRule {
 
 type Warn = (message: string) => void;
 
-const WORD_CHAR = /[A-Za-z0-9_]/;
 const HTTP_URL = /^https?:\/\//i;
 
 /**
@@ -83,13 +83,6 @@ function expand(url: string, match: RegExpExecArray): string {
   return url.replace(/\{(\d+)\}/g, (_, n: string) => encodeURIComponent(match[Number(n)] ?? ""));
 }
 
-/**
- * A reference must stand alone: "XPROJ-123" and "PROJ-123abc" are other words, not tickets. Only
- * ASCII word characters count, since CJK text runs straight into a number ("関連PROJ-123を見る").
- */
-function standsAlone(text: string, start: number, end: number): boolean {
-  return !(start > 0 && WORD_CHAR.test(text[start - 1])) && !(end < text.length && WORD_CHAR.test(text[end]));
-}
 
 /**
  * A Marked inline extension rather than a pass over the finished HTML: by the time the lexer offers
@@ -97,7 +90,6 @@ function standsAlone(text: string, start: number, end: number): boolean {
  * number inside any of them is never touched. Link text is the one place the lexer still recurses
  * into, and `inLink` is how it says so.
  */
-const REGEX_SPECIALS = /[.*+?^${}()|[\]\\]/g;
 
 /**
  * A rule that links each given case ID to its own page. Built from the IDs that exist, rather than

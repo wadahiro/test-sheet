@@ -40,7 +40,7 @@ test_cases:
   - name: Session is invalidated on logout
     category: Basic flow
     preconditions:
-      - Already logged in
+      - Already logged in, as at the end of LOGIN-002
     steps:
       - action: Click the logout button
         expected: Returns to the login screen

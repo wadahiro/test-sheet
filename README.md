@@ -414,7 +414,8 @@ bun run src/cli.ts ./tests --autolink 'PROJ-\d+' 'https://tracker.example.com/br
 ### Referring to other cases
 
 Write another case's ID as plain text (`see LOGIN-002`) and it becomes a link to that case, in the steps,
-notes, test data and guides. Only IDs that exist in the loaded files are linked, from any suite, and an
+notes, test data and guides, and in the fields the page shows as text: preconditions and the reasons and
+descriptions of `covered_by`, `dropped`, `reason` and `skip`. Only IDs that exist in the loaded files are linked, from any suite, and an
 ID that is part of a longer word (`XLOGIN-002`, `LOGIN-0021`) is left alone, as are code spans and
 existing Markdown links. The copied Markdown keeps the plain ID, so it does not carry a link that would
 break when pasted into an issue. Where a configured autolink also matches, the case link wins.

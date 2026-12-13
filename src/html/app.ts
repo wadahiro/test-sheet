@@ -2,6 +2,7 @@
 // and inlined into the generated HTML.
 
 import { assertionLines } from "../assertions";
+import { splitCaseReferences } from "../caseReferences";
 import { h, render, createContext, type ComponentChildren } from "preact";
 import { useState, useCallback, useEffect, useMemo, useRef, useContext } from "preact/hooks";
 import htmBind from "htm";
@@ -1156,6 +1157,7 @@ interface CoverageIndex {
   covering: Map<string, { from: TestCase; what: string }[]>;
   /** Cases that name a case as their replacement, which the replacing case cannot see in its own YAML */
   replacing: Map<string, TestCase[]>;
+  ids: string[];
 }
 
 let coverageIndexCache: { suites: SuitePageData[]; index: CoverageIndex } | null = null;
@@ -1176,15 +1178,21 @@ function coverageIndex(): CoverageIndex {
     if (tc.status !== "superseded") continue;
     for (const id of tc.superseded_by ?? []) replacing.set(id, [...(replacing.get(id) ?? []), tc]);
   }
-  const index = { byId: new Map(all.map((tc) => [tc._tcId, tc])), covering, replacing };
+  const byId = new Map(all.map((tc) => [tc._tcId, tc]));
+  const index = { byId, covering, replacing, ids: [...byId.keys()] };
   coverageIndexCache = { suites, index };
   return index;
+}
+
+/** Text the page draws itself, with each case ID in it a link, as the Markdown fields already have */
+function LinkedText({ text }: { text: string }) {
+  return html`${splitCaseReferences(text, coverageIndex().ids).map((part) => (typeof part === "string" ? part : html`<a href=${testCaseHash(part.id)}>${part.id}</a>`))}`;
 }
 
 function HandoffTarget({ tcId, tc, showNote = true }: { tcId: string; tc: TestCase | undefined; showNote?: boolean }) {
   if (!tc) return html`<span class="handoff-target"><code>${tcId}</code> <span class="handoff-missing">${t("handoff.noSuchCase")}</span></span>`;
   const note = showNote ? inactiveNote(tc) : null;
-  return html`<span class="handoff-target"><a href=${testCaseHash(tcId)}>${tcId}</a> ${tc.name}${note ? html` <span class="handoff-missing">${note}</span>` : null}</span>`;
+  return html`<span class="handoff-target"><a href=${testCaseHash(tcId)}>${tcId}</a> ${tc.name}${note ? html` <span class="handoff-missing"><${LinkedText} text=${note} /></span>` : null}</span>`;
 }
 
 /** What this case no longer checks and where that went, and the checks of other cases it carries */
@@ -1200,7 +1208,7 @@ function Handoff({ tc }: { tc: TestCase }) {
       ? html`<aside class="handoff">
           <h5 class="eyebrow">${t("supersede.by")}</h5>
           <ul>${replacedBy.map((id) => html`<li key=${id}><${HandoffTarget} tcId=${id} tc=${byId.get(id)} /></li>`)}</ul>
-          ${tc.reason ? html`<p class="handoff-reason">${tc.reason}</p>` : null}
+          ${tc.reason ? html`<p class="handoff-reason"><${LinkedText} text=${tc.reason} /></p>` : null}
         </aside>`
       : null}
     ${replaced.length > 0
@@ -1208,7 +1216,7 @@ function Handoff({ tc }: { tc: TestCase }) {
           <h5 class="eyebrow">${t("supersede.replaces")}</h5>
           <ul>${replaced.map((from) => html`<li key=${from._tcId}>
             <${HandoffTarget} tcId=${from._tcId} tc=${from} showNote=${false} />
-            ${from.reason ? html`<span class="handoff-what handoff-after">${from.reason}</span>` : null}
+            ${from.reason ? html`<span class="handoff-what handoff-after"><${LinkedText} text=${from.reason} /></span>` : null}
           </li>`)}</ul>
         </aside>`
       : null}
@@ -1220,15 +1228,15 @@ function Handoff({ tc }: { tc: TestCase }) {
               const kind = handoffKind(item);
               const target = handoffTarget(item);
               return html`<li key=${`m${i}`}>
-                <span class="handoff-what">${item.what}</span>
+                <span class="handoff-what"><${LinkedText} text=${item.what} /></span>
                 <span class="handoff-kind">${handoffKindLabel(kind)}</span>
                 ${kind === "case" ? html`<${HandoffTarget} tcId=${target} tc=${byId.get(target)} />` : html`<span class="handoff-target"><code>${target}</code></span>`}
               </li>`;
             })}
             ${dropped.map((item, i) => html`<li key=${`d${i}`}>
-              <span class="handoff-what">${item.what}</span>
+              <span class="handoff-what"><${LinkedText} text=${item.what} /></span>
               <span class="handoff-kind">${t("handoff.kind.dropped")}</span>
-              <span class="handoff-target">${item.reason}</span>
+              <span class="handoff-target"><${LinkedText} text=${item.reason} /></span>
             </li>`)}
           </ul>
         </aside>`
@@ -1239,7 +1247,7 @@ function Handoff({ tc }: { tc: TestCase }) {
           <ul>
             ${carried.map((entry, i) => html`<li key=${i}>
               <${HandoffTarget} tcId=${entry.from._tcId} tc=${entry.from} />
-              <span class="handoff-what handoff-after">${entry.what}</span>
+              <span class="handoff-what handoff-after"><${LinkedText} text=${entry.what} /></span>
             </li>`)}
           </ul>
         </aside>`
@@ -1258,7 +1266,7 @@ function CaseBody({ tc, run, tags = true }: { tc: TestCase; run: CaseRun | null;
       ${hasMeta
         ? html`<div class="test-case-meta">
             ${shownTags.map((tag) => html`<a class="tag-chip" key=${tag} href=${overviewTagHash(tag)} title=${t("case.tagLink")}>${tag}</a>`)}
-            ${note ? html`<span class="inactive-note">${note}</span>` : null}
+            ${note ? html`<span class="inactive-note"><${LinkedText} text=${note} /></span>` : null}
             ${tc.unexpectedSources ? html`<span class="inactive-note">${t("case.sourceUnexpected", { where: tc.unexpectedSources.join(", ") })}</span>` : null}
             ${tc.mentionedIn ? html`<span class="inactive-note">${t("case.sourceMentioned", { where: tc.mentionedIn.join(", ") })}</span>` : null}
             ${tc.legacy_marker ? html`<span class="legacy-marker">${t("case.legacyMarker", { marker: tc.legacy_marker })}</span>` : null}
@@ -1269,7 +1277,7 @@ function CaseBody({ tc, run, tags = true }: { tc: TestCase; run: CaseRun | null;
             ${hasPreconditions
               ? html`<section class="preconditions panel">
                   <h5 class="eyebrow panel-head">${t("case.preconditions")}</h5>
-                  <div class="panel-body"><ul>${tc.preconditions!.map((p, i) => html`<li key=${i}>${preconditionText(p)}</li>`)}</ul></div>
+                  <div class="panel-body"><ul>${tc.preconditions!.map((p, i) => html`<li key=${i}><${LinkedText} text=${preconditionText(p)} /></li>`)}</ul></div>
                 </section>`
               : null}
             ${tc.testDataHtml
