@@ -906,8 +906,12 @@ function StepsTable({ tcId, steps, run }: { tcId: string; steps: Step[]; run: Ca
   };
 
   return html`
-    <section class="steps-panel panel">
-    <h5 class="eyebrow panel-head">${t("case.steps")}</h5>
+    <section class=${"steps-panel panel" + (run ? " steps-panel-run" : "")}>
+    <h5 class="eyebrow panel-head steps-head">
+      <span>${t("case.steps")}</span>
+      <span class="steps-col" aria-hidden="true">${t("step.expected")}</span>
+      ${run ? html`<span class="steps-col" aria-hidden="true">${t("step.result")}</span>` : null}
+    </h5>
     <table ref=${tableRef} class=${"steps-table" + (run ? " steps-run" : "")} role="table">
       <colgroup>
         <col class="col-step-no" />

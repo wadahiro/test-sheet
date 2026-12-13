@@ -1956,6 +1956,17 @@ a.link-btn { text-decoration: none; }
 .panel > table { margin: 0; }
 .steps-panel .steps-table tbody tr:last-child > * { border-bottom: 0; }
 .steps-panel .steps-table thead th { background: var(--bg); text-transform: none; letter-spacing: 0; font-size: 0.8rem; font-weight: 600; color: var(--fg-muted); }
+.steps-panel .steps-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.steps-panel > .steps-head { display: grid; grid-template-columns: calc(var(--step-no-w) + var(--step-action-w)) 1fr; padding: 0; }
+.steps-panel-run > .steps-head { grid-template-columns: calc(var(--step-no-w) + var(--step-action-w)) 1fr var(--step-result-w); }
+.steps-head > * { padding: 6px 10px; }
+.steps-head > :first-child { padding-left: 12px; }
+.steps-head > .steps-col { font-weight: 600; color: var(--fg-muted); }
+@container cards (max-width: 600px) {
+  .steps-panel > .steps-head { display: block; padding: 6px 12px; }
+  .steps-head > * { padding: 0; }
+  .steps-head > .steps-col { display: none; }
+}
 .pattern-table-wrap.panel .pattern-table { width: 100%; margin: 0; border-collapse: collapse; }
 .pattern-table-wrap.panel .pattern-table th,
 .pattern-table-wrap.panel .pattern-table td { border-left: 0; border-right: 0; }
@@ -2046,8 +2057,13 @@ a.link-btn { text-decoration: none; }
   font-size: 0.9rem;
 }
 
-.steps-table .col-step-no { width: 2.5rem; }
-.steps-table .col-step-action { width: 45%; }
+/* The panel band is the visible column header and the table's own thead is hidden, so both must
+   take their column edges from the same variables or the labels drift off their columns */
+.steps-panel { --step-no-w: 2.5rem; --step-action-w: 45%; --step-result-w: 9rem; }
+.steps-panel-run { --step-action-w: 38%; }
+:lang(ja) .steps-panel { --step-result-w: 11.5rem; }
+.steps-table .col-step-no { width: var(--step-no-w); }
+.steps-table .col-step-action { width: var(--step-action-w); }
 
 .steps-table th,
 .steps-table td {
@@ -2145,10 +2161,8 @@ a.link-btn { text-decoration: none; }
  * steps muted, the first unmarked step marked as where to go next, a failed step flagged on its
  * edge and followed by a row for what the tester saw.
  */
-.steps-table .col-step-result { width: 9rem; }
 /* "不合格" is wider than "Fail"; the column is fixed-width, so a language with longer labels asks for more */
-:lang(ja) .steps-table .col-step-result { width: 11.5rem; }
-.steps-table.steps-run .col-step-action { width: 38%; }
+.steps-table .col-step-result { width: var(--step-result-w); }
 .steps-table .step-result { vertical-align: top; }
 .steps-table .step-result-group { display: flex; gap: 4px; }
 
