@@ -574,3 +574,46 @@ test("a name declared twice is not shown, since which one is meant cannot be tol
   );
   expect(found).toEqual([]);
 });
+
+// One element holding several cases, as a state with a list of expected results does
+const longRow = (entries: number) => `val ROWS = listOf(
+    State(
+        user = "demo",
+        plan = "standard",
+        expected = listOf(
+${Array.from({ length: entries }, (_, i) => `            Expect("LOGIN-${String(i + 1).padStart(3, "0")}", "result ${i + 1}"),`).join("\n")}
+        ),
+    ),
+)
+
+class Spec : FunSpec({
+    ROWS.forEach { row ->
+        test("LOGIN-001 a row") { row.check() }
+    }
+})
+`;
+
+test("a row cut for length says so and keeps the lines around the case ID", async () => {
+  const [found] = await snippets(longRow(30), ["LOGIN-020"]);
+  const row = found[0].rows![0];
+  expect(row.truncated).toBe(true);
+  const lines = row.code.split("\n");
+  expect(lines.filter((line) => line === "…").length).toBeGreaterThanOrEqual(1);
+  expect(lines.length).toBeLessThanOrEqual(16 + 2);
+  expect(row.code).toContain('Expect("LOGIN-020"');
+  expect(lines[0]).toBe("State(");
+});
+
+test("an ID inside the opening lines keeps those lines and marks only the end", async () => {
+  const [found] = await snippets(longRow(30), ["LOGIN-002"]);
+  const row = found[0].rows![0];
+  expect(row.truncated).toBe(true);
+  expect(row.code).toContain('Expect("LOGIN-002"');
+  expect(row.code.split("\n").at(-1)).toBe("…");
+});
+
+test("a row that fits is shown whole, unmarked", async () => {
+  const [found] = await snippets(longRow(3), ["LOGIN-002"]);
+  expect(found[0].rows![0].truncated).toBeUndefined();
+  expect(found[0].rows![0].code).not.toContain("…");
+});

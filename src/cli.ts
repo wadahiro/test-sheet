@@ -34,6 +34,7 @@ interface CliArgs {
   autolinks: AutolinkRule[];
   tests: string[];
   results: string[];
+  rowLines?: number;
   layersFile?: string;
   layersScope: LayersScope;
   strict: boolean;
@@ -48,6 +49,7 @@ function parseArgs(argv: string[]): CliArgs {
   const autolinks: AutolinkRule[] = [];
   const tests: string[] = [];
   const results: string[] = [];
+  let rowLines: number | undefined;
   let strict = false;
   let layersFile: string | undefined;
   let layersScope: LayersScope = "all";
@@ -93,6 +95,12 @@ function parseArgs(argv: string[]): CliArgs {
         process.exit(1);
       }
       results.push(pattern);
+    } else if (argv[i] === "--row-lines") {
+      rowLines = Number(argv[++i]);
+      if (!Number.isInteger(rowLines) || rowLines < 4) {
+        console.error("Error: --row-lines requires a whole number of at least 4");
+        process.exit(1);
+      }
     } else if (argv[i] === "--layers-scope") {
       const scope = argv[++i];
       if (scope !== "all" && scope !== "declared") throw new Error("--layers-scope requires all or declared");
@@ -129,6 +137,8 @@ Options:
                          comment is a mention, not a test. Repeatable.
   --results <dir|glob>   Read JUnit-style XML reports (Gradle, Maven, Kotest) and show how each case's
                          test last ran, found by the case ID in the test's name. Repeatable.
+  --row-lines <n>        Lines of a data row to show beside its test (default 16). A longer row keeps
+                         its opening lines and the lines around the case ID, with "…" for what is left out.
   --layers-scope <all|declared>
                          Check all suites (default), or only suites with metadata.layers.
   --layers <file>        Declare project layers in a YAML mapping; suite declarations override fields.
@@ -156,7 +166,7 @@ Examples:
     process.exit(1);
   }
 
-  return { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, strict, layersFile, layersScope };
+  return { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, strict, layersFile, layersScope };
 }
 
 async function loadLocales(files: string[]): Promise<LocaleDefinition[]> {
@@ -176,6 +186,7 @@ interface RenderConfig {
   autolinks: AutolinkRule[];
   tests: string[];
   results: string[];
+  rowLines?: number;
   layersFile?: string;
   layersScope: LayersScope;
 }
@@ -184,7 +195,7 @@ interface RenderConfig {
 async function render(config: RenderConfig, liveReload: boolean): Promise<{ html: string }> {
   const suites = await loadAllTestSuites(config.rootDir, config.exclude, config.layersFile ? loadLayers(config.layersFile) : undefined, config.layersScope);
   const ids = suites.flatMap((suite) => suite.testCases.map((tc) => tc._tcId ?? "")).filter(Boolean);
-  const sources = config.tests.length > 0 ? await buildSourceIndex(config.tests, ids) : undefined;
+  const sources = config.tests.length > 0 ? await buildSourceIndex(config.tests, ids, { rowLines: config.rowLines }) : undefined;
   const results = config.results.length > 0 ? await buildResultIndex(config.results, ids) : undefined;
   const html = await generateHtml(suites, { liveReload, locales: config.locales, autolinks: config.autolinks, sources, results });
   return { html };
@@ -290,8 +301,8 @@ function serve(config: RenderConfig, port: number) {
 }
 
 async function main() {
-  const { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, strict, layersFile, layersScope } = parseArgs(process.argv.slice(2));
-  const config: RenderConfig = { rootDir, exclude, locales: await loadLocales(localeFiles), autolinks, tests, results, layersFile, layersScope };
+  const { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, strict, layersFile, layersScope } = parseArgs(process.argv.slice(2));
+  const config: RenderConfig = { rootDir, exclude, locales: await loadLocales(localeFiles), autolinks, tests, results, rowLines, layersFile, layersScope };
 
   if (outFile) {
     await generateStatic(config, outFile, strict);

@@ -60,6 +60,8 @@ export interface DataRow {
   startLine: number;
   endLine: number;
   code: string;
+  /** Lines of the row were left out of `code`, each gap shown as a line holding only "…" */
+  truncated?: boolean;
   /**
    * What each argument of the row's constructor call is, by the name its parameter has in the type's declaration,
    * so a reader can tell which value `case.password` reads. Absent unless the type is declared in the code that
@@ -384,6 +386,8 @@ const DATA_ANNOTATIONS = /^\s*@(?:\w+\.)*(?:CsvSource|CsvFileSource|ValueSource|
 interface SnippetPlan {
   body: LineRange;
   row?: LineRange;
+  /** The line the case ID is on, so a row cut for length can keep the part that holds it */
+  hit?: number;
   /** The lambda that is the test body, whose call says how each row is named */
   lambda?: BracketPair;
   /** The row's constructor call, for reading what its columns hold */
@@ -421,14 +425,14 @@ function snippetRanges(shape: FileShape, text: string, offset: number): SnippetP
   const namedAbove = before.trim() === "" && (TEST_CALLS.test(lines[dataStart - 1] ?? "") || text.slice(data.open + 1).trimStart().startsWith('"'));
   const named = TEST_CALLS.test(before) || namedAbove;
   if (hasTrailing && named) return [{ body: withLeadIn(lines, { start: dataStart, end: lineOf(starts, trailing!.close) }) }];
-  if (hasTrailing) return [{ body: { start: lineOf(starts, data.close), end: lineOf(starts, trailing!.close) }, row, lambda: trailing, element }];
+  if (hasTrailing) return [{ body: { start: lineOf(starts, data.close), end: lineOf(starts, trailing!.close) }, row, hit: hitLine, lambda: trailing, element }];
 
   if (isAnnotation(lines[dataStart])) {
     const body = bodyBelow(shape, data.close + 1);
     if (!body) return window;
     // @DisplayName("ID …") names the test; only the annotations that feed it values are data
     if (!DATA_ANNOTATIONS.test(lines[dataStart])) return [{ body: withLeadIn(lines, { start: dataStart, end: lineOf(starts, body.close) }) }];
-    return [{ body: { start: dataEnd + 1, end: lineOf(starts, body.close) }, row, element }];
+    return [{ body: { start: dataEnd + 1, end: lineOf(starts, body.close) }, row, hit: hitLine, element }];
   }
 
   const name = declaredName(text.slice(starts[dataStart], data.open));
@@ -437,12 +441,12 @@ function snippetRanges(shape: FileShape, text: string, offset: number): SnippetP
     const inside = bodyBelow(shape, offset);
     if (inside) return [{ body: withLeadIn(lines, { start: hitLine, end: lineOf(starts, inside.close) }) }];
     const after = bodyBelow(shape, data.close + 1);
-    return after ? [{ body: { start: dataEnd, end: lineOf(starts, after.close) }, row, lambda: after, element }] : window;
+    return after ? [{ body: { start: dataEnd, end: lineOf(starts, after.close) }, row, hit: hitLine, lambda: after, element }] : window;
   }
   const loops = loopsOver(shape, text, name, data);
   if (loops.length === 0) return window;
   // The predicates are arbitrary code, so every consumer is shown rather than guessing which runs a row.
-  return loops.map((loop) => ({ body: withLeadIn(lines, { start: lineOf(starts, loop.open), end: lineOf(starts, loop.close) }), row, lambda: loop, element }));
+  return loops.map((loop) => ({ body: withLeadIn(lines, { start: lineOf(starts, loop.open), end: lineOf(starts, loop.close) }), row, hit: hitLine, lambda: loop, element }));
 }
 
 function escapeRegExp(value: string): string {
@@ -674,7 +678,7 @@ function dataTitle(file: SourceFile, shape: FileShape, plan: SnippetPlan, id: st
   return named === undefined ? undefined : withoutLeadingId(named, id);
 }
 
-function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, into: Map<string, SourceSnippet[]>, mentions: Map<string, SourceMention[]>, files: SourceFile[], shapes: Map<SourceFile, FileShape>): void {
+function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, into: Map<string, SourceSnippet[]>, mentions: Map<string, SourceMention[]>, files: SourceFile[], shapes: Map<SourceFile, FileShape>, rowLines: number): void {
   let shape: FileShape | null = null;
   const shown = relative(file.base, file.path).replaceAll("\\", "/");
   const mentionedLines = new Set<string>();
@@ -702,7 +706,7 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
       const seen = taken.get(id) ?? [];
       const same = seen.find((other) => range.start >= other.range.start && range.end <= other.range.end);
       if (same) {
-        const more = plan.row && rowOf(file, shape, plan, files, shapes);
+        const more = plan.row && rowOf(file, shape, plan, files, shapes, rowLines);
         if (more && !same.snippet.rows?.some((row) => row.startLine === more.startLine && row.endLine === more.endLine)) same.snippet.rows = [...(same.snippet.rows ?? []), more];
         continue;
       }
@@ -729,7 +733,7 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
         containers,
         ...(setup.length > 0 ? { setup } : {}),
         title: plan.row ? dataTitle(file, shape, plan, id, files, shapes) : testTitle(shape.lines, range, id),
-        ...(plan.row ? { rows: [rowOf(file, shape, plan, files, shapes)] } : {}),
+        ...(plan.row ? { rows: [rowOf(file, shape, plan, files, shapes, rowLines)] } : {}),
         file: shown,
         path: posix.join(file.shownBase, shown),
         startLine: range.start + 1,
@@ -744,11 +748,30 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
   }
 }
 
-/** A row of data is short; one that is not (a multi-line constructor call) keeps its start, and the viewer has the rest */
-const MAX_ROW_LINES = 6;
+/** A row of data is short; one that is not keeps its opening lines and the lines around the case ID, and the viewer has the rest */
+export const DEFAULT_ROW_LINES = 16;
+/** Lines that open the element (the call and its first arguments) kept ahead of a window around the ID */
+const ROW_HEAD_LINES = 3;
+const ROW_GAP = "…";
+
+/**
+ * Which lines of a long row to show: all of it when it fits; else its opening lines, then, when the ID is not
+ * among them, a window around the ID. A gap is a -1, drawn as a line holding only "…" so the cut is never silent.
+ */
+function rowLineSelection(row: LineRange, hit: number, limit: number): number[] {
+  const total = row.end - row.start + 1;
+  if (total <= limit) return Array.from({ length: total }, (_, i) => row.start + i);
+  const span = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  if (hit < row.start + limit) return [...span(row.start, row.start + limit - 1), -1];
+  const head = Math.min(ROW_HEAD_LINES, limit - 2);
+  const budget = limit - head;
+  const from = Math.min(Math.max(hit - Math.floor((budget - 1) / 2), row.start + head), row.end - budget + 1);
+  const to = from + budget - 1;
+  return [...span(row.start, row.start + head - 1), ...(from > row.start + head ? [-1] : []), ...span(from, to), ...(to < row.end ? [-1] : [])];
+}
 
 /** The arguments of a row written as a call of a declared type (`Rejected("ID", "Ab1")`), named by that type's parameters */
-function rowArguments(file: SourceFile, shape: FileShape, element: BracketPair | undefined, files: SourceFile[], shapes: Map<SourceFile, FileShape>, shown: { first: number; lines: string[]; indent: number }): DataRow["arguments"] {
+function rowArguments(file: SourceFile, shape: FileShape, element: BracketPair | undefined, files: SourceFile[], shapes: Map<SourceFile, FileShape>, shown: { kept: number[]; lines: string[]; indent: number }): DataRow["arguments"] {
   if (!element) return undefined;
   const typeName = file.text.slice(shape.starts[lineOf(shape.starts, element.open)], element.open).match(/\b([A-Z]\w*)\s*$/)?.[1];
   const type = typeName ? typeDeclaration(typeName, file, files, shapes) : undefined;
@@ -758,13 +781,13 @@ function rowArguments(file: SourceFile, shape: FileShape, element: BracketPair |
   const blanked = file.text.slice(element.open + 1, element.close).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, (comment) => comment.replace(/[^\n]/g, " "));
   const given = splitArgumentSpans(blanked);
   if (given.length === 0 || given.length > parameters.length || parameters.some((name) => name === undefined)) return undefined;
-  const lengths = shown.lines.map((line) => Math.max(0, line.length - shown.indent));
+  const lengths = shown.lines.map((line, i) => (shown.kept[i] < 0 ? ROW_GAP.length : Math.max(0, line.length - shown.indent)));
   const codeOffset = (start: number): number | undefined => {
     const absolute = element.open + 1 + start;
     const line = lineOf(shape.starts, absolute);
-    const index = line - shown.first;
+    const index = shown.kept.indexOf(line);
     const column = absolute - shape.starts[line] - shown.indent;
-    if (index < 0 || index >= shown.lines.length || column < 0) return undefined;
+    if (index < 0 || column < 0) return undefined;
     return lengths.slice(0, index).reduce((sum, length) => sum + length + 1, 0) + column;
   };
   let position = 0;
@@ -783,14 +806,16 @@ function bodyParameterOf(body: string): string | undefined {
   return /^\w+$/.test(header) ? header : undefined;
 }
 
-function rowOf(file: SourceFile, shape: FileShape, plan: SnippetPlan, files: SourceFile[], shapes: Map<SourceFile, FileShape>): DataRow {
+function rowOf(file: SourceFile, shape: FileShape, plan: SnippetPlan, files: SourceFile[], shapes: Map<SourceFile, FileShape>, rowLines: number): DataRow {
   const row = plan.row!;
-  const lines = shape.lines.slice(row.start, Math.min(row.end, row.start + MAX_ROW_LINES - 1) + 1);
+  const kept = rowLineSelection(row, plan.hit ?? row.start, rowLines);
+  const lines = kept.map((line) => (line < 0 ? "" : shape.lines[line]));
   const indent = Math.min(...lines.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length));
-  const arguments_ = rowArguments(file, shape, plan.element, files, shapes, { first: row.start, lines, indent });
+  const arguments_ = rowArguments(file, shape, plan.element, files, shapes, { kept, lines, indent });
   const bodyParameter = plan.lambda && bodyParameterOf(file.text.slice(plan.lambda.open + 1, plan.lambda.close));
+  const code = lines.map((line, i) => (kept[i] < 0 ? ROW_GAP : line.slice(indent))).join("\n").trimEnd();
   return {
-    ...(arguments_ && bodyParameter ? { bodyParameter } : {}), startLine: row.start + 1, endLine: row.end + 1, code: lines.map((line) => line.slice(indent)).join("\n").trimEnd(), ...(arguments_ ? { arguments: arguments_ } : {}) };
+    ...(arguments_ && bodyParameter ? { bodyParameter } : {}), startLine: row.start + 1, endLine: row.end + 1, code, ...(kept.includes(-1) ? { truncated: true } : {}), ...(arguments_ ? { arguments: arguments_ } : {}) };
 }
 
 const MAX_HELPERS = 6;
@@ -929,7 +954,8 @@ function mentionsTest(files: SourceFile[], name: string): boolean {
 }
 
 /** Reads the files the patterns name and finds, for each ID, the test code that mentions it */
-export async function buildSourceIndex(patterns: string[], ids: string[]): Promise<SourceIndex> {
+export async function buildSourceIndex(patterns: string[], ids: string[], options: { rowLines?: number } = {}): Promise<SourceIndex> {
+  const rowLines = Math.max(4, options.rowLines ?? DEFAULT_ROW_LINES);
   const { files } = await readSourceFiles(patterns);
   const found = new Map<string, SourceSnippet[]>();
   const mentions = new Map<string, SourceMention[]>();
@@ -939,7 +965,7 @@ export async function buildSourceIndex(patterns: string[], ids: string[]): Promi
     const pattern = new RegExp(`(?<![\\w-])(${alternatives})(?![\\w-])`, "g");
     const idSet = new Set(ids);
     const shapes = new Map<SourceFile, FileShape>();
-    for (const file of files) snippetsInFile(file, idSet, pattern, found, mentions, files, shapes);
+    for (const file of files) snippetsInFile(file, idSet, pattern, found, mentions, files, shapes, rowLines);
   }
   const byPath = new Map(files.map((file) => [posix.join(file.shownBase, relative(file.base, file.path).replaceAll("\\", "/")), file.text]));
   let symbols: Map<string, SourceSymbol[]> | undefined;

@@ -273,6 +273,10 @@ declaration must be the only one of its name in the code `--tests` read (with tw
 test means), and a helper with no check in it is left out: the name in the body already leads to its code in the
 viewer, where the assertion lines are marked too. One level only.
 
+A data row longer than 16 lines (`--row-lines <n>` changes that, at least 4) is cut: it keeps the lines that open the
+element and, when the case ID is further down, the lines around it, with a line holding only `…` wherever lines are
+left out, so a long definition never reads as broken code. **View data row** opens the whole row.
+
 A data-driven test (one body run over rows) is named from its row where that can be read without running it:
 a property (`withTests(Row::title, ROWS)`, `{ it.title }`, `{ row -> row.title }`) or a string template over
 properties (`{ "${it.id}: ${it.title} (${it.days} days)" }`) whose values are written in the row as string or
