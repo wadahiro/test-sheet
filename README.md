@@ -266,7 +266,7 @@ sits in (`@BeforeEach`, `@BeforeAll`, Kotest's `beforeTest { }`, `beforeEach { }
 collapsed section above the code, so it can be read against the case's preconditions. Setup inherited from a parent
 class or added by an extension or listener elsewhere is not found, so an empty list does not mean there is none.
 
-Below the code, **Checks in helpers this test calls** lists, collapsed, the helper functions the body calls whose
+Below the code, **Checks in helpers this test calls** lists, expanded, the helper functions the body calls whose
 body holds a check (up to 30 lines, assertions marked), so a reader learns that part of what the test verifies is
 not in its body. Only a call written without a receiver (`loggedIn(...)`, not `page.assertDone()`) counts, the
 declaration must be the only one of its name in the code `--tests` read (with two there is no telling which one the

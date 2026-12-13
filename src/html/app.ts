@@ -1535,7 +1535,7 @@ function containerText(container: SourceContainer): string {
  * leads to the same code through the viewer; this section is only for the checks.
  */
 function CalledHelpers({ helpers }: { helpers: SourceHelper[] }) {
-  return html`<details class="source-helpers">
+  return html`<details class="source-helpers" open>
     <summary>${t("source.helpers", { count: helpers.length })}</summary>
     ${helpers.map(
       (helper) => html`<figure class="source-helper" key=${helper.name}>
