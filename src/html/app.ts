@@ -155,6 +155,26 @@ function formatStepsAsMarkdownTable(steps: Step[], run?: (RunState & { images?: 
   return lines.join("\n");
 }
 
+/** The patterns of the case's entry as one table, the case itself in bold, with the code's own row when some pattern has one */
+function patternTableToMarkdown(tc: TestCase, siblings: TestCase[]): string {
+  const keys = [...new Set(siblings.flatMap((sibling) => Object.keys(sibling.pattern!.values)))];
+  const codeOf = (sibling: TestCase): string => (sibling.sources ?? []).flatMap((source) => (source.rows ?? []).map((row) => row.code)).join("\n");
+  const hasCode = siblings.some((sibling) => codeOf(sibling) !== "");
+  const head = [t("pattern.id"), ...keys, ...(hasCode ? [t("pattern.code")] : [])];
+  const rows = siblings.map((sibling) => {
+    const id = sibling === tc ? `**${sibling._tcId}**` : sibling._tcId;
+    return [id, ...keys.map((key) => escapeMarkdownCell(sibling.pattern!.values[key] ?? "")), ...(hasCode ? [escapeMarkdownCell(codeOf(sibling))] : [])];
+  });
+  return [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map((row) => `| ${row.join(" | ")} |`)].join("\n");
+}
+
+function lastRunToMarkdown(run: LastRun): string[] {
+  const label = t(`lastRun.${run.status}` as MessageKey);
+  if (run.status === "none") return [`**${t("md.lastRun")}:** ${label} — ${t("lastRun.noneNote")}`];
+  const when = tn("lastRun.when", run.tests, { when: new Date(run.ran).toLocaleString(formattingLocale()) });
+  return [`**${t("md.lastRun")}:** ${label} — ${when}`, ...(run.status === "failed" && run.message ? ["", `> ${run.message.split("\n").join("\n> ")}`] : [])];
+}
+
 /**
  * Renders a single test case as Markdown (for pasting into a PR/issue comment).
  * headingLevel is threaded down from whichever level was copied, so a domain-level copy
@@ -164,6 +184,9 @@ function testCaseToMarkdown(tc: TestCase, headingLevel = 3, run: (RunState & { i
   const recorded = run && caseOutcome(run.results) !== "none" ? run : null;
   const lines: string[] = [];
   lines.push(`${"#".repeat(headingLevel)} ${tc._tcId}`, "", `**${tc.name}**`, "");
+
+  const inactive = inactiveNote(tc);
+  if (inactive) lines.push(`> ${inactive}`, "");
 
   if (tc.preconditions && tc.preconditions.length > 0) {
     lines.push(`**${t("md.preconditions")}:**`, formatPreconditions(tc.preconditions), "");
@@ -185,16 +208,25 @@ function testCaseToMarkdown(tc: TestCase, headingLevel = 3, run: (RunState & { i
     lines.push(`**${t("md.automationNote")}:** ${noteLines[0]}`, ...noteLines.slice(1), "");
   }
 
+  if (tc.pattern) {
+    const siblings = patternSiblings(tc);
+    if (siblings.length > 1) lines.push(`**${t("pattern.title", { n: tc.pattern.index + 1, total: siblings.length, name: tc.pattern.groupName })}:**`, "", patternTableToMarkdown(tc, siblings), "");
+  }
+
   for (const source of tc.sources ?? []) {
     lines.push(`**${t("md.source")}:**${source.title ? ` ${source.title}` : ""}`, "", `\`${source.file}:${source.startLine}–${source.endLine}\``, "", "```" + source.file.slice(source.file.lastIndexOf(".") + 1), source.code, "```", "");
     for (const row of source.rows ?? []) lines.push(`**${t("source.row")}:**`, "", "```" + source.file.slice(source.file.lastIndexOf(".") + 1), row.code, "```", "");
   }
+
+  if (tc.lastRun) lines.push(...lastRunToMarkdown(tc.lastRun), "");
 
   const handoffLines = [
     ...(tc.covered_by ?? []).map((item) => t("md.handoffMoved", { what: item.what, kind: handoffKindLabel(handoffKind(item)), target: handoffTarget(item) })),
     ...(tc.dropped ?? []).map((item) => t("md.handoffDropped", { what: item.what, reason: item.reason })),
   ];
   if (handoffLines.length > 0) lines.push(`**${t("md.handoff")}:**`, "", ...handoffLines.map((line) => `- ${line}`), "");
+  const carried = coverageIndex().covering.get(tc._tcId) ?? [];
+  if (carried.length > 0) lines.push(`**${t("md.covers")}:**`, "", ...carried.map((entry) => `- ${entry.from._tcId} ${entry.from.name} — ${entry.what}`), "");
 
   if (recorded) {
     const outcome = caseOutcome(recorded.results);

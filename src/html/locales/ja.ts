@@ -201,6 +201,8 @@ export const ja: Record<MessageKey, string> = {
   "picker.status": "状態",
   "picker.method": "方法",
   "md.source": "自動テスト",
+  "md.lastRun": "自動テストの最後の実行",
+  "md.covers": "兼ねている確認",
   "source.goToDefinition": "定義へ移動",
   "source.back": "戻る",
   "source.otherDefinitions": "{name} の別の定義",

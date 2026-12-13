@@ -212,6 +212,8 @@ export const en = {
   "picker.status": "Status",
   "picker.method": "Method",
   "md.source": "Automated test",
+  "md.lastRun": "Last automated run",
+  "md.covers": "Also covers checks cut from other cases",
   "source.goToDefinition": "Go to definition",
   "source.back": "Back",
   "source.otherDefinitions": "Other definitions of {name}",
