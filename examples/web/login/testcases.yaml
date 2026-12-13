@@ -24,6 +24,11 @@ test_cases:
     steps:
       - action: Enter ID/password on the login screen
         expected: Redirected to the dashboard
+    notes: |
+      The demo account is shared, so sign out when the case is done.
+
+      - Reset the password afterwards if it was changed during the run
+      - A locked account is released after 15 minutes
   - name: A session is issued after login
     category: Basic flow
     automation: automated
