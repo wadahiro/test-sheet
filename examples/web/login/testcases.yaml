@@ -126,3 +126,12 @@ test_cases:
     steps:
       - action: Log in to the same account from two different browsers
         expected: Both sessions remain valid
+  - id: LOGIN-015
+    name: Staying signed in and concurrent logins behave as expected
+    category: Convenience
+    status: superseded
+    superseded_by: [LOGIN-013, LOGIN-014]
+    reason: Split into one case per behaviour
+    steps:
+      - action: Log in with "Keep me signed in" and again from another browser
+        expected: Both sessions work

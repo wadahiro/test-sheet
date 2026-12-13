@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { checkCoverage, parseCoverage, type CoverageCase } from "./coverage";
+import { checkCoverage, parseCoverage, parseSupersededBy, type CoverageCase } from "./coverage";
 
 let warned: string[] = [];
 beforeEach(() => {
@@ -66,4 +66,27 @@ test("a test is checked only when test code was read", () => {
   expect(warned).toHaveLength(1);
   checkCoverage(cases, { hasTest: () => true });
   expect(warned).toHaveLength(1);
+});
+
+test("superseded_by is one ID or a list, held as a list", () => {
+  expect(parseSupersededBy(" B-1 ", "A-1", "t.yaml")).toEqual(["B-1"]);
+  expect(parseSupersededBy(["B-1", "B-2"], "A-1", "t.yaml")).toEqual(["B-1", "B-2"]);
+  expect(parseSupersededBy(undefined, "A-1", "t.yaml")).toBeUndefined();
+  expect(() => parseSupersededBy([], "A-1", "t.yaml")).toThrow(/expected a case ID/);
+  expect(() => parseSupersededBy(["B-1", 2], "A-1", "t.yaml")).toThrow(/expected a case ID/);
+});
+
+test("a replacement that is not in the sheet, is the case itself, or is set on a live case is warned about", () => {
+  checkCoverage(
+    [
+      kase("A-1", { status: "superseded", superseded_by: ["B-1", "GONE-1", "A-1"] }),
+      kase("B-1"),
+      kase("C-1", { superseded_by: ["B-1"] }),
+    ],
+    undefined
+  );
+  expect(warned.join("\n")).toMatch(/superseded_by GONE-1, but there is no such case/);
+  expect(warned.join("\n")).toMatch(/A-1 is superseded_by itself/);
+  expect(warned.join("\n")).toMatch(/C-1 sets superseded_by but its status is not "superseded"/);
+  expect(warned).toHaveLength(3);
 });

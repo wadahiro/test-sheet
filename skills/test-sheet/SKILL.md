@@ -47,7 +47,7 @@ test_cases:
   belongs in `notes` or `test_data`, where it does not become a long list of its own.
 - `action` and `expected` are Markdown. A line holding only `-` means "nothing to check".
 - Say how a case runs with `automation`: `manual` (default), `automated`, or `semi` (add `automation_note`
-  saying what a person still checks). A case that stops applying is `status: obsolete` or `superseded`; a
+  saying what a person still checks). A case that stops applying is `status: obsolete` or `superseded` (with `superseded_by: <ID>` or a list of IDs, so the page links old and new); a
   temporary block is `skip` with a `reason`. Do not delete a case to express either.
 
 ## Parameterized tests

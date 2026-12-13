@@ -60,8 +60,25 @@ export function parseCoverage(tc: { covered_by?: unknown; dropped?: unknown }, l
   return out;
 }
 
+/**
+ * `superseded_by` is one ID or a list of them (a case split into several new ones has more than one
+ * replacement). Held as a list from here on. Not text, or an empty entry, stops the file: a replacement
+ * that cannot be followed would read as a link that merely lacks a target.
+ */
+export function parseSupersededBy(value: unknown, label: string, sourceFile: string): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  const items = Array.isArray(value) ? value : [value];
+  const where = `Invalid superseded_by on test case "${label}" in ${sourceFile}`;
+  if (items.length === 0) throw new Error(`${where}: expected a case ID or a list of them.`);
+  return items.map((item) => {
+    if (!isText(item)) throw new Error(`${where}: expected a case ID or a list of them.`);
+    return item.trim();
+  });
+}
+
 export interface CoverageCase {
   _tcId?: string;
+  superseded_by?: string[];
   status?: "active" | "obsolete" | "superseded";
   skip?: unknown;
   covered_by?: CoveredBy[];
@@ -96,6 +113,15 @@ export function checkCoverage(cases: CoverageCase[], tests: TestFinder | undefin
       else if (target.status === "obsolete" || target.status === "superseded" || target.skip != null) {
         warn(`${tc._tcId} says ${item.case} covers "${item.what}", but ${item.case} is ${target.skip != null ? "skipped" : target.status}, so the check happens nowhere`);
       }
+    }
+  }
+
+  for (const tc of cases) {
+    if (tc.superseded_by === undefined) continue;
+    if (tc.status !== "superseded") warn(`${tc._tcId} sets superseded_by but its status is not "superseded", so it is not shown`);
+    for (const id of tc.superseded_by) {
+      if (id === tc._tcId) warn(`${tc._tcId} is superseded_by itself`);
+      else if (!byId.has(id)) warn(`${tc._tcId} is superseded_by ${id}, but there is no such case`);
     }
   }
 

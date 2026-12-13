@@ -188,6 +188,8 @@ export const ja: Record<MessageKey, string> = {
   "badge.skipUntil": "スキップ（{until}まで）",
   "inactive.obsolete": "廃止",
   "inactive.obsoleteReason": "廃止: {reason}",
+  "supersede.by": "置き換え先",
+  "supersede.replaces": "置き換えたケース",
   "inactive.superseded": "置き換え済み",
   "inactive.supersededBy": "{by} に置き換え済み",
   "inactive.supersededReason": "置き換え済み: {reason}",

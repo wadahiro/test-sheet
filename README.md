@@ -363,6 +363,25 @@ A `case` that is `manual` is not warned about: a real external environment is ru
 time. Instead the plan page and the copied review list the checks that a plan leaves out: cases decided
 Run whose `case` target is not in the run. A `test` or `elsewhere` does not depend on the plan.
 
+### Retiring a case (`status`, `superseded_by`)
+
+A case that no longer applies stays in the sheet, so its ID is never reused: `status: obsolete`, or
+`status: superseded` with `superseded_by` naming the case that took its place and `reason` saying why. A case split
+into several takes a list (`superseded_by: [LOGIN-013, LOGIN-014]`).
+
+```yaml
+  - id: LOGIN-015
+    name: Staying signed in and concurrent logins behave as expected
+    status: superseded
+    superseded_by: [LOGIN-013, LOGIN-014]
+    reason: Split into one case per behaviour
+```
+
+The old case shows a **Superseded by** block with a link to each replacement (its name and state beside it) and the
+reason beneath; each replacement shows **Replaces** with a link back, so an old ID can be found from the new case. A
+`superseded_by` that names no case in the sheet, names the case itself, or is set on a case whose status is not
+`superseded` is warned about (an error with `--strict`).
+
 ### Linking ticket numbers (`autolinks`)
 
 Write a ticket number as plain text and let the configuration say where it leads, as GitHub and GitLab

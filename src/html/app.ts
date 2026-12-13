@@ -45,7 +45,7 @@ interface TestCase {
   legacy_id?: string;
   status?: "active" | "obsolete" | "superseded";
   reason?: string;
-  superseded_by?: string;
+  superseded_by?: string[];
   legacy_marker?: string;
   skip?: Skip;
   tags?: string[];
@@ -187,6 +187,8 @@ function testCaseToMarkdown(tc: TestCase, headingLevel = 3, run: (RunState & { i
 
   const inactive = inactiveNote(tc);
   if (inactive) lines.push(`> ${inactive}`, "");
+  const replaced = coverageIndex().replacing.get(tc._tcId) ?? [];
+  if (replaced.length > 0) lines.push(`**${t("supersede.replaces")}:**`, "", ...replaced.map((from) => `- ${from._tcId} ${from.name}${from.reason ? ` — ${from.reason}` : ""}`), "");
 
   if (tc.preconditions && tc.preconditions.length > 0) {
     lines.push(`**${t("md.preconditions")}:**`, formatPreconditions(tc.preconditions), "");
@@ -998,7 +1000,7 @@ function inactiveNote(tc: TestCase): string | null {
   const reason = tc.reason ?? tc.skip?.reason;
   if (tc.status === "obsolete") return reason ? t("inactive.obsoleteReason", { reason }) : t("inactive.obsolete");
   if (tc.status === "superseded") {
-    const by = tc.superseded_by;
+    const by = tc.superseded_by?.join(", ");
     if (by && reason) return t("inactive.supersededByReason", { by, reason });
     if (by) return t("inactive.supersededBy", { by });
     return reason ? t("inactive.supersededReason", { reason }) : t("inactive.superseded");
@@ -1152,6 +1154,8 @@ interface CoverageIndex {
   byId: Map<string, TestCase>;
   /** Cases a case covers, which the covering case cannot see in its own YAML */
   covering: Map<string, { from: TestCase; what: string }[]>;
+  /** Cases that name a case as their replacement, which the replacing case cannot see in its own YAML */
+  replacing: Map<string, TestCase[]>;
 }
 
 let coverageIndexCache: { suites: SuitePageData[]; index: CoverageIndex } | null = null;
@@ -1167,24 +1171,47 @@ function coverageIndex(): CoverageIndex {
       covering.set(item.case, [...(covering.get(item.case) ?? []), { from: tc, what: item.what }]);
     }
   }
-  const index = { byId: new Map(all.map((tc) => [tc._tcId, tc])), covering };
+  const replacing = new Map<string, TestCase[]>();
+  for (const tc of all) {
+    if (tc.status !== "superseded") continue;
+    for (const id of tc.superseded_by ?? []) replacing.set(id, [...(replacing.get(id) ?? []), tc]);
+  }
+  const index = { byId: new Map(all.map((tc) => [tc._tcId, tc])), covering, replacing };
   coverageIndexCache = { suites, index };
   return index;
 }
 
-function HandoffTarget({ tcId, tc }: { tcId: string; tc: TestCase | undefined }) {
+function HandoffTarget({ tcId, tc, showNote = true }: { tcId: string; tc: TestCase | undefined; showNote?: boolean }) {
   if (!tc) return html`<span class="handoff-target"><code>${tcId}</code> <span class="handoff-missing">${t("handoff.noSuchCase")}</span></span>`;
-  const note = inactiveNote(tc);
+  const note = showNote ? inactiveNote(tc) : null;
   return html`<span class="handoff-target"><a href=${testCaseHash(tcId)}>${tcId}</a> ${tc.name}${note ? html` <span class="handoff-missing">${note}</span>` : null}</span>`;
 }
 
 /** What this case no longer checks and where that went, and the checks of other cases it carries */
 function Handoff({ tc }: { tc: TestCase }) {
-  const { byId, covering } = coverageIndex();
+  const { byId, covering, replacing } = coverageIndex();
+  const replacedBy = tc.status === "superseded" ? (tc.superseded_by ?? []) : [];
+  const replaced = replacing.get(tc._tcId) ?? [];
   const moved = tc.covered_by ?? [];
   const dropped = tc.dropped ?? [];
   const carried = covering.get(tc._tcId) ?? [];
   return html`
+    ${replacedBy.length > 0
+      ? html`<aside class="handoff">
+          <h5 class="eyebrow">${t("supersede.by")}</h5>
+          <ul>${replacedBy.map((id) => html`<li key=${id}><${HandoffTarget} tcId=${id} tc=${byId.get(id)} /></li>`)}</ul>
+          ${tc.reason ? html`<p class="handoff-reason">${tc.reason}</p>` : null}
+        </aside>`
+      : null}
+    ${replaced.length > 0
+      ? html`<aside class="handoff">
+          <h5 class="eyebrow">${t("supersede.replaces")}</h5>
+          <ul>${replaced.map((from) => html`<li key=${from._tcId}>
+            <${HandoffTarget} tcId=${from._tcId} tc=${from} showNote=${false} />
+            ${from.reason ? html`<span class="handoff-what handoff-after">${from.reason}</span>` : null}
+          </li>`)}</ul>
+        </aside>`
+      : null}
     ${moved.length + dropped.length > 0
       ? html`<aside class="handoff">
           <h5 class="eyebrow">${t("handoff.title")}</h5>
@@ -1221,7 +1248,8 @@ function Handoff({ tc }: { tc: TestCase }) {
 }
 
 function CaseBody({ tc, run, tags = true }: { tc: TestCase; run: CaseRun | null; tags?: boolean }) {
-  const note = inactiveNote(tc);
+  // A replacement the page can link has its own block, so the line beside the tags would say it twice
+  const note = tc.status === "superseded" && (tc.superseded_by?.length ?? 0) > 0 ? null : inactiveNote(tc);
   const shownTags = tags ? (tc.tags ?? []) : [];
   const hasMeta = shownTags.length > 0 || !!tc.legacy_marker || !!note || !!tc.unexpectedSources || !!tc.mentionedIn;
   const hasPreconditions = !!tc.preconditions && tc.preconditions.length > 0;
@@ -1680,7 +1708,9 @@ function TestCaseCard({ tc, level }: { tc: TestCase; level: number }) {
         <h4 class="test-case-name" title=${tc.name}>${tc.name}</h4>
         <span class="test-case-badges">
           ${tc.status === "obsolete" ? html`<span class="badge">${t("badge.obsolete")}</span>` : null}
-          ${tc.status === "superseded" ? html`<span class="badge">${statusLabel(tc)}</span>` : null}
+          ${tc.status === "superseded"
+            ? html`<span class="badge">${t("badge.superseded")}${tc.superseded_by?.length ? html` → ${tc.superseded_by.map((id, i) => html`${i > 0 ? ", " : ""}<a href=${testCaseHash(id)}>${id}</a>`)}` : null}</span>`
+            : null}
           ${tc.skip ? html`<span class="badge badge-skip">${statusLabel(tc)}</span>` : null}
           ${tc.automation && tc.automation !== "manual"
             ? html`<span class="badge badge-automation">${testMethod(tc)}</span>`
@@ -1726,7 +1756,7 @@ function goToTestCase(tcId: string) {
 /** Why a case is out of active coverage, as a short label; null for an active case */
 function statusLabel(tc: TestCase): string | null {
   if (tc.status === "obsolete") return t("badge.obsolete");
-  if (tc.status === "superseded") return tc.superseded_by ? t("badge.supersededBy", { by: tc.superseded_by }) : t("badge.superseded");
+  if (tc.status === "superseded") return tc.superseded_by ? t("badge.supersededBy", { by: tc.superseded_by.join(", ") }) : t("badge.superseded");
   if (tc.skip) return tc.skip.until ? t("badge.skipUntil", { until: tc.skip.until }) : t("badge.skip");
   return null;
 }

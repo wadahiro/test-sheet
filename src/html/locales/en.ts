@@ -199,6 +199,8 @@ export const en = {
   "badge.skipUntil": "skip (until {until})",
   "inactive.obsolete": "Obsolete",
   "inactive.obsoleteReason": "Obsolete: {reason}",
+  "supersede.by": "Superseded by",
+  "supersede.replaces": "Replaces",
   "inactive.superseded": "Superseded",
   "inactive.supersededBy": "Superseded by {by}",
   "inactive.supersededReason": "Superseded: {reason}",

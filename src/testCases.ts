@@ -4,7 +4,7 @@ import { parseAutolinkRules, type AutolinkRule } from "./autolinks";
 import { readFileSync, existsSync } from "fs";
 import { dirname, resolve } from "path";
 import { parse } from "yaml";
-import { parseCoverage, type CoveredBy, type Dropped } from "./coverage";
+import { parseCoverage, parseSupersededBy, type CoveredBy, type Dropped } from "./coverage";
 import { warn } from "./warnings";
 
 export interface Step {
@@ -49,8 +49,8 @@ export interface TestCase {
   status?: "active" | "obsolete" | "superseded";
   /** status: obsolete/superseded — why it no longer applies. */
   reason?: string;
-  /** status: superseded — id of the case that replaces this one. */
-  superseded_by?: string;
+  /** status: superseded — ids of the cases that replace this one (one, or several when it was split). */
+  superseded_by?: string[];
   /** Verbatim marker from the migration source (e.g. "【SKIP】") when its intent couldn't be classified. */
   legacy_marker?: string;
   /** A temporary, execution-time block — the case itself stays active. */
@@ -524,7 +524,8 @@ export function loadTestCases(yamlFile: string, projectLayers?: Layers, layersSc
   const identified = assignTestCaseIds(taggedCases, idPrefix, yamlFile);
   const testCases = identified.map((tc) => {
     const { covered_by, dropped } = parseCoverage(tc, tc._tcId ?? tc.name, yamlFile);
-    return { ...tc, covered_by, dropped };
+    const superseded_by = parseSupersededBy((tc as { superseded_by?: unknown }).superseded_by, tc._tcId ?? tc.name, yamlFile);
+    return { ...tc, covered_by, dropped, superseded_by };
   });
   validateAutomation(testCases.map((tc) => ({ ...tc, id: tc._tcId })), yamlFile);
 
