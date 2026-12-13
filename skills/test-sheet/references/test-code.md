@@ -51,9 +51,35 @@ the parameter values live; make it readable on its own.
 - `withTests` / `withContexts` calls with a name function (`::name`, `{ "${it.id}: ${it.title}" }`) are
   supported when the body opens on that line and continues below.
 
+## Make the test readable against the case
+
+The page lets a reviewer read the test against the case's preconditions and expected results, so write for that.
+
+- **Say what is checked with a recognised assertion.** A line with `assertThat(...)`, `assertEquals(...)`,
+  `verify(...)`, `shouldBe ...` or `should...` gets a ✓ in the margin. Lines are recognised by the call's name:
+  a home-grown check under another name is not marked, so name such helpers `assert...`/`verify...`/`should...`
+  or call a standard assertion inside them.
+- **Put setup where the page finds it**: `@BeforeEach`, `@BeforeAll`, Kotest `beforeTest`/`beforeEach`/`beforeSpec`
+  written in the same file, directly in the class or container the test sits in. It is listed above the code to
+  read against `preconditions`. Setup inherited from a parent class or added by an extension or listener is not
+  found, so say it in `preconditions` instead of relying on it being visible.
+- **Hiding checks in a helper is fine, if the helper is findable.** A receiver-less call (`loggedIn(...)`, not
+  `page.assertDone()`) to a helper whose name is declared once in the scanned files and whose body (up to 30
+  lines) holds an assertion is shown, expanded, under **Checks in helpers this test calls**; one level only, at
+  most 6. A helper with no check in it is left out. Two declarations of one name, or a helper in code `--tests`
+  did not read, are not shown, and then the body reads as if it checked nothing.
+
+## Show how the tests last ran (`--results`)
+
+`--results <dir|glob>` reads JUnit XML (`build/test-results/test/TEST-*.xml`) and shows each automated case's last
+result with its time. A result is found only through the case ID **in the test's reported name**, so the
+`@DisplayName("LOGIN-001 ...")` / `test("LOGIN-001: ...")` rules above also decide this; a test reported as
+`rejectsWeak()` has no ID to match and shows "No result". A data-driven name that holds the ID matches too.
+
 ## What the page does with the rest
 
-- A test body longer than 80 lines is cut with a marker; keep the test short and move detail into helpers.
+- A test body longer than 80 lines is cut with a marker; keep the test short and move detail into helpers
+  (above: a helper holding checks is shown with the test).
 - Names in the code are links to their declaration when it is in a scanned file. Helpers in code `--tests` did
   not read cannot be opened, so point `--tests` at everything a reader should follow.
 - Matching can miss a helper or what a test calls; **View whole file** opens the file in full.

@@ -89,6 +89,10 @@ For an `automated` or `semi` case, put the case ID in the test code (see `refere
 with `--tests`. A case declared automated whose ID is in no test, or a `manual` case whose ID is in a test, is
 warned about: the declaration or the code is out of date.
 
+Add `--results <dir>` (JUnit XML such as Gradle's `build/test-results`) to show how each automated case's test
+last ran. It matches on the case ID in the reported test name, so the ID must be in the test's name, not only
+in a comment or a method name.
+
 ## Checking the result
 
 ```bash
@@ -96,5 +100,5 @@ bun run src/cli.ts <dir> --tests <test-dir> --out test-cases.html --strict
 ```
 
 `--strict` writes the file and exits 1 if anything was warned about. Open the page, then check three things:
-a data-driven case shows its row above the code, the pattern table has a column of code rows, and no warning
-is left unexplained. For layout or routing questions in the tool itself, see the project's `CLAUDE.md`.
+a data-driven case shows its row above the code, the pattern table has a column of code rows, the checks of
+the test (✓ lines, plus any helper's) cover the case's expected results, and no warning is left unexplained. For layout or routing questions in the tool itself, see the project's `CLAUDE.md`.
