@@ -1812,16 +1812,23 @@ a.link-btn { text-decoration: none; }
 
 .test-case-body {
   display: grid;
-  gap: 16px;
-  padding: 14px 16px 16px;
 }
 
 .case-sources { min-width: 0; }
 .source-snippet { margin: 8px 0 0; min-width: 0; }
 /* What the test checks, as a sentence: the reader who never opens the code stops here */
-.source-title { margin: 0 0 6px; font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; }
-.source-title-label { display: block; margin-bottom: 1px; color: var(--fg-muted); font-size: 0.75rem; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; }
-.source-snippet figcaption { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 4px; font-size: 0.8rem; color: var(--fg-muted); }
+.source-title { flex: 1 1 14rem; min-width: 0; color: var(--fg); font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; }
+.source-snippet figcaption { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 6px; font-size: 0.8rem; color: var(--fg-muted); }
+.source-head:not(.has-title) .source-path { color: var(--fg); }
+/* Path and buttons gather at the right whether or not a title takes the left, so every snippet reads alike */
+.source-head .source-path { margin-left: auto; }
+.source-head .source-view { margin-left: 0; }
+/* One panel holds every snippet: a rule between them says "next test", so no box is drawn inside the box */
+.case-sources .source-snippet + .source-snippet { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+@container cards (max-width: 600px) {
+  .source-title { flex-basis: 100%; }
+  .case-sources .source-snippet + .source-snippet { margin-top: 12px; padding-top: 12px; }
+}
 .source-path { font: 0.85em ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .source-snippet pre { overflow-x: auto; margin: 0; padding: 8px; background: var(--bg-chip); border-radius: 4px; font-size: 0.85em; }
 /* The row this case runs with, read before the code: set apart by its label and a left rule, not by a colour of its own */
@@ -1944,37 +1951,121 @@ a.link-btn { text-decoration: none; }
 .inactive-note { color: var(--fg-muted); }
 
 /*
- * Each kind of content in a case's detail is a panel: a titled band over a body. Boundaries come from the edge
- * and the band, not from a fill that only some blocks have. clip, not hidden, so a sticky descendant still sticks.
+ * A case's detail reads as a procedure sheet: each kind of content is a label in a left gutter beside a spine
+ * line, with no box or fill of its own, so the eye travels down one column and the breaks in the spine mark where
+ * one part ends. Steps are the hero (darker spine, numbered nodes); the automated test is the reviewer's part and
+ * is set off by distance. Colour carries state only. Boxes and tinted bands were tried and read as boxes in a
+ * box; flat headings alone lost the boundaries. clip stays off: nothing here needs it.
  */
-.panel { min-width: 0; border: 1px solid var(--border-strong); border-radius: 6px; overflow: clip; background: var(--bg); }
-.eyebrow.panel-head, .panel-head { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); color: var(--fg); font-weight: 700; }
-.panel-head-split { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; justify-content: space-between; }
-.panel-head-split .eyebrow, .panel-head-split h5.eyebrow { margin: 0; color: var(--fg); font-weight: 700; }
-.panel-body { padding: 10px 12px; }
+.panel { min-width: 0; }
+.panel-head-split { display: flex; }
 .panel-body > :first-child { margin-top: 0; }
 .panel-body > :last-child { margin-bottom: 0; }
 .panel > table { margin: 0; }
-.steps-panel .steps-table tbody tr:last-child > * { border-bottom: 0; }
-.steps-panel .steps-table thead th { background: var(--bg); text-transform: none; letter-spacing: 0; font-size: 0.8rem; font-weight: 600; color: var(--fg-muted); }
-.steps-panel .steps-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.steps-panel > .steps-head { display: grid; grid-template-columns: calc(var(--step-no-w) + var(--step-action-w)) 1fr; padding: 0; }
-.steps-panel-run > .steps-head { grid-template-columns: calc(var(--step-no-w) + var(--step-action-w)) 1fr var(--step-result-w); }
-.steps-head > * { padding: 6px 10px; }
-.steps-head > :first-child { padding-left: 12px; }
-.steps-head > .steps-col { font-weight: 600; color: var(--fg-muted); }
-@container cards (max-width: 600px) {
-  .steps-panel > .steps-head { display: block; padding: 6px 12px; }
-  .steps-head > * { padding: 0; }
-  .steps-head > .steps-col { display: none; }
+.test-case-body {
+  --sheet-gut: 7.75rem; --sheet-in: 20px; --sheet-bar: transparent; --sheet-pad: 18px; --sheet-edge: 3px;
+  --sheet-pad-r: 20px;
+  padding: 0 var(--sheet-pad-r) 0 var(--sheet-pad);
+  /* The label column is a header column, so it takes the header fill and one hairline edge; it starts after the
+     open case's accent bar, which this element would otherwise paint over */
+  background:
+    linear-gradient(var(--border), var(--border)) calc(var(--sheet-pad) + var(--sheet-gut) - 1px) 0 / 1px 100% no-repeat,
+    linear-gradient(var(--bg-subtle), var(--bg-subtle)) var(--sheet-edge) 0 / calc(var(--sheet-pad) + var(--sheet-gut) - var(--sheet-edge)) 100% no-repeat;
 }
-.pattern-table-wrap.panel .pattern-table { width: 100%; margin: 0; border-collapse: collapse; }
-.pattern-table-wrap.panel .pattern-table th,
-.pattern-table-wrap.panel .pattern-table td { border-left: 0; border-right: 0; }
-.pattern-table-wrap.panel .pattern-table thead th { border-top: 0; }
-.pattern-table-wrap.panel .pattern-table tbody tr:last-child td { border-bottom: 0; }
+.scope-table > tbody > tr.row-detail > td { padding: 0; }
+.test-case-body .test-case-setup { display: contents; }
+
+/* every block = label in the gutter | content right of a spine segment; no box, no fill */
+.test-case-body .panel,
+.test-case-body > aside {
+  display: grid; grid-template-columns: var(--sheet-gut) minmax(0, 1fr); align-items: start;
+  margin: 0 calc(-1 * var(--sheet-pad-r)) 0 calc(-1 * var(--sheet-pad)); padding: 16px var(--sheet-pad-r) 16px var(--sheet-pad);
+  border: 0; border-top: 1px solid var(--border); border-radius: 0; overflow: visible;
+  background: linear-gradient(var(--sheet-bar), var(--sheet-bar)) calc(var(--sheet-gut) + var(--sheet-nudge)) 0 / 2px 100% no-repeat;
+  background-origin: content-box;
+  font-size: 0.875rem;
+}
+.test-case-body .panel > *,
+.test-case-body > aside > * { grid-column: 2; min-width: 0; }
+/* Named classes, not just the element: .handoff ul and the like set their own margin and would win */
+.test-case-body .panel > *,
+.test-case-body > aside.notes > *,
+.test-case-body > aside.automation-note > *,
+.test-case-body > aside.handoff > * { margin-left: calc(var(--sheet-in) + var(--sheet-nudge)); }
+/* A bar that is part of the content (a note, the steps) stands off the label column's edge, or the two lines read as one */
+.test-case-body .panel, .test-case-body > aside { --sheet-nudge: 0px; }
+.test-case-body .steps-panel, .test-case-body > aside.notes { --sheet-nudge: 14px; }
+.test-case-body .panel > .panel-head,
+.test-case-body > aside > .eyebrow {
+  grid-column: 1; grid-row: 1 / span 9; margin: 0; padding: 1px 12px 0 0; border: 0; background: none;
+  font-size: 0.8rem; font-weight: 700; line-height: 1.5; letter-spacing: 0; text-transform: none; color: var(--fg);
+}
+.test-case-body .panel-body { padding: 0; }
+.test-case-body > aside > p { margin-top: 0; margin-bottom: 0; }
+
+/* notes keep their meaning colour on the spine and the label only */
+.test-case-body > aside.notes { --sheet-bar: var(--warn); }
+.test-case-body > aside.automation-note > .eyebrow { color: var(--fg); }
+
+/* test data / pattern: tables lose their header fill, keep hairlines */
+.test-case-body .test-data-body th, .test-case-body .pattern-table th { background: none; color: var(--fg-muted); font-weight: 600; }
+.test-case-body .pattern-table-wrap.panel .pattern-table { width: calc(100% - var(--sheet-in)); }
+.test-case-body .pattern-table-wrap.panel .pattern-table thead th { border-bottom-color: var(--border-strong); }
+
+/* ---- steps: the hero. darker spine, numbered nodes on it, body-size type ---- */
+.test-case-body .steps-panel { --sheet-bar: var(--border-strong); --step-no-w: 1.75rem; font-size: 0.95rem; }
+.test-case-body .steps-panel > .steps-head { display: block; color: var(--fg); font-weight: 700; font-size: 0.85rem; }
+.test-case-body .steps-panel > .steps-table { margin-left: var(--sheet-nudge); font-size: inherit; border-collapse: separate; border-spacing: 0; counter-reset: step; }
+.test-case-body .steps-panel .steps-table thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+.test-case-body .steps-panel .steps-table thead th { text-transform: none; letter-spacing: 0; padding-top: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--border-strong); background: none; font-size: 0.75rem; font-weight: 600; color: var(--fg-muted); }
+.test-case-body .steps-panel .steps-table thead th.step-no { font-size: 0; }
+.test-case-body .steps-table tbody td, .test-case-body .steps-table tbody th { padding-top: 10px; padding-bottom: 10px; }
+.test-case-body .steps-table .step-expected { border-left: 0; color: var(--fg); }
+.test-case-body .steps-table tbody tr.step-row { counter-increment: step; }
+/* The zebra stops short of the spine, or the stripe would paint over the line the numbered nodes sit on */
+.test-case-body .steps-table tbody tr.step-even > th.step-no { background: transparent; }
+.test-case-body .steps-table tbody th.step-no { padding-left: 0; padding-right: 0; font-size: 0; text-align: left; overflow: visible; }
+.test-case-body .steps-table tbody th.step-no::before {
+  content: counter(step); display: inline-block; box-sizing: border-box; width: 22px; height: 22px; margin-left: -10px;
+  border: 1px solid var(--border-strong); border-radius: 50%; background: var(--bg); color: var(--fg);
+  font-size: 0.75rem; font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums;
+}
+/* run state lives on the node (and the existing row tint / buttons), not on extra edges */
+.test-case-body .steps-table tbody tr.step-current > :first-child,
+.test-case-body .steps-table tbody tr.step-failed > :first-child { box-shadow: none; }
+.test-case-body .steps-table tbody tr.step-current th.step-no::before { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+.test-case-body .steps-table tbody tr.step-done th.step-no::before { content: "✓"; border-color: var(--success); color: var(--success); }
+.test-case-body .steps-table tbody tr.step-failed th.step-no::before { content: "✕"; border-color: var(--danger); color: var(--danger); }
+.test-case-body .steps-table .step-note-row > td { padding-left: 1.75rem; }
+
+/* ---- automated test: the reviewer's part. set off by distance, status readable in the gutter ---- */
+.test-case-body .case-sources > .panel-head-split { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 4px; justify-content: flex-start; }
+.test-case-body .case-sources .panel-head-split .eyebrow { font-size: inherit; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--fg); }
+.test-case-body .case-sources .last-run { flex-direction: column; gap: 0; white-space: normal; font-size: 0.75rem; font-weight: 400; }
+.test-case-body .case-sources .last-run-status { font-size: 0.8rem; }
+.test-case-body .case-sources .last-run-message { border: 0; border-radius: 4px; margin-bottom: 10px; }
+.test-case-body .case-sources .source-snippet:first-child { margin-top: 0; }
+
+/* narrow: the gutter folds away; label sits on top inside the same spine segment */
+@container cards (max-width: 600px) {
+  .test-case-body { --sheet-in: 14px; --sheet-pad: 12px; --sheet-pad-r: 12px; background: none; }
+  .test-case-body .panel,
+  .test-case-body > aside { grid-template-columns: minmax(0, 1fr); background-position: 0 0; }
+  .test-case-body .panel > *,
+  .test-case-body > aside > * { grid-column: 1; }
+  .test-case-body .panel > .panel-head,
+  .test-case-body > aside > .eyebrow { grid-row: auto; margin-left: var(--sheet-in); padding: 0 0 6px; }
+  .test-case-body .steps-panel, .test-case-body > aside.notes { --sheet-nudge: 0px; }
+  .test-case-body .case-sources > .panel-head-split { flex-direction: row; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+  .test-case-body .case-sources .last-run { flex-direction: row; gap: 0 10px; }
+  .test-case-body .steps-panel .steps-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .test-case-body .steps-table tbody tr.step-row { padding-left: 0; }
+  .test-case-body .steps-table tbody td, .test-case-body .steps-table tbody th { padding-top: 0; padding-bottom: 0; }
+  .test-case-body .steps-table tbody th.step-no { padding-left: 0; }
+  .test-case-body .pattern-table-wrap.panel .pattern-table { width: 100%; }
+}
+
 /* Inside a panel the labels are plain words under the panel title, one step quieter */
-.case-sources .source-title-label,
 .case-sources .source-row-label { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
 
 .eyebrow {

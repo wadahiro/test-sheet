@@ -909,8 +909,6 @@ function StepsTable({ tcId, steps, run }: { tcId: string; steps: Step[]; run: Ca
     <section class=${"steps-panel panel" + (run ? " steps-panel-run" : "")}>
     <h5 class="eyebrow panel-head steps-head">
       <span>${t("case.steps")}</span>
-      <span class="steps-col" aria-hidden="true">${t("step.expected")}</span>
-      ${run ? html`<span class="steps-col" aria-hidden="true">${t("step.result")}</span>` : null}
     </h5>
     <table ref=${tableRef} class=${"steps-table" + (run ? " steps-run" : "")} role="table">
       <colgroup>
@@ -1590,8 +1588,8 @@ function CaseSources({ sources, lastRun }: { sources: SourceSnippet[]; lastRun?:
       ? html`<p class="source-missing">${t("case.sourceMissing")}</p>`
       : sources.map(
           (source) => html`<figure class="source-snippet" key=${`${source.file}:${source.startLine}`}>
-            ${source.title ? html`<p class="source-title"><span class="source-title-label">${t("source.checks")}</span>${source.title}</p>` : null}
-            <figcaption>
+            <figcaption class=${source.title ? "source-head has-title" : "source-head"}>
+              ${source.title ? html`<span class="source-title">${source.title}</span>` : null}
               <span class="source-path" title=${source.path}>${source.file}:${source.startLine}${source.endLine > source.startLine ? `–${source.endLine}` : ""}</span>
               ${source.truncated ? html`<span class="source-truncated">${t("case.sourceTruncated")}</span>` : null}
               ${viewButtons(source)}

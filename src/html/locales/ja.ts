@@ -200,7 +200,6 @@ export const ja: Record<MessageKey, string> = {
   "status.active": "有効",
   "picker.status": "状態",
   "picker.method": "方法",
-  "source.checks": "確かめること",
   "md.source": "自動テスト",
   "source.goToDefinition": "定義へ移動",
   "source.back": "戻る",

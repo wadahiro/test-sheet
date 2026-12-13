@@ -211,7 +211,6 @@ export const en = {
   "status.active": "active",
   "picker.status": "Status",
   "picker.method": "Method",
-  "source.checks": "Checks",
   "md.source": "Automated test",
   "source.goToDefinition": "Go to definition",
   "source.back": "Back",
