@@ -263,7 +263,7 @@ may check through a helper it calls.
 
 Setup that runs before the test and is written in the same file, directly inside the class or container the test
 sits in (`@BeforeEach`, `@BeforeAll`, Kotest's `beforeTest { }`, `beforeEach { }`, `beforeSpec { }`), is listed in a
-collapsed section above the code, so it can be read against the case's preconditions. Setup inherited from a parent
+section above the code, open by default, so it can be read against the case's preconditions. Setup inherited from a parent
 class or added by an extension or listener elsewhere is not found, so an empty list does not mean there is none.
 
 Below the code, **Checks in helpers this test calls** lists, expanded, the helper functions the body calls whose

@@ -220,6 +220,7 @@ export const en = {
   "source.assertion": "Assertion: a line that states what is checked",
   "source.setup": "Setup that runs before this test ({count})",
   "source.setupNote": "Written in this file, directly around the test. Setup inherited from a parent class, an extension or a listener elsewhere is not shown.",
+  "source.test": "The test itself",
   "source.helpers": "Checks in helpers this test calls ({count})",
   "source.helpersLoading": "Reading…",
   "lastRun.title": "Last automated run",

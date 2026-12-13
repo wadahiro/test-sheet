@@ -1864,6 +1864,7 @@ a.link-btn { text-decoration: none; }
 .source-setup summary { cursor: pointer; }
 .source-setup-note { margin: 4px 0; }
 .source-setup pre { margin: 0 0 4px; }
+.source-part { margin: 0 0 4px; font-size: 0.8rem; color: var(--fg-muted); }
 .source-helpers { margin: 6px 0 0; font-size: 0.8rem; color: var(--fg-muted); }
 .source-helpers summary { cursor: pointer; }
 .source-helper { margin: 6px 0 0; }
