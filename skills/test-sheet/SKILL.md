@@ -68,7 +68,7 @@ parameterized_tests:
       name: "A password with {{input}} is rejected"
       steps:
         - action: "Set a new password with {{input}}"
-          expected: "The password is rejected and the old one stays valid"
+          expected: "The password with {{input}} is rejected and the old one stays valid"
 ```
 
 - A pattern's `id` is appended to `id_prefix` to form the case ID. Pin it; it does not move when patterns do.

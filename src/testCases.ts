@@ -10,7 +10,15 @@ import { warn } from "./warnings";
 export interface Step {
   action: string;
   expected: string;
+  /** Present only on an expanded parameterized case: the same text with each filled-in value fenced by PARAM_* marks, for the page to show */
+  actionMarked?: string;
+  expectedMarked?: string;
 }
+
+/** Private-use characters, which neither YAML text nor Markdown rendering gives meaning to: start of a filled-in value (then its key), the end of the key, the end of the value */
+export const PARAM_START = "\uE000";
+export const PARAM_KEY_END = "\uE002";
+export const PARAM_END = "\uE001";
 
 export interface Skip {
   /** Required: why this case can't be run right now. */
@@ -151,7 +159,7 @@ function formatObjectValue(obj: unknown, formatConfig: FormatConfig = {}): strin
   return JSON.stringify(obj);
 }
 
-function expandPlaceholders(template: unknown, params: Record<string, unknown>, formatConfig: FormatConfig = {}): string {
+function expandPlaceholders(template: unknown, params: Record<string, unknown>, formatConfig: FormatConfig = {}, mark = false): string {
   if (typeof template !== "string") return String(template);
   let result = template;
   for (const [key, value] of Object.entries(params)) {
@@ -159,7 +167,9 @@ function expandPlaceholders(template: unknown, params: Record<string, unknown>, 
     const replacement = typeof value === "object" && value !== null
       ? formatObjectValue(value, formatConfig)
       : String(value);
-    result = result.replaceAll(placeholder, replacement);
+    // A value with a line break would cut the Markdown block the marks sit in, so it is left unmarked
+    const fenced = mark && !replacement.includes("\n") ? `${PARAM_START}${key}${PARAM_KEY_END}${replacement}${PARAM_END}` : replacement;
+    result = result.replaceAll(placeholder, fenced);
   }
   return result;
 }
@@ -266,33 +276,38 @@ function expandParameterizedTests(parameterizedTests: unknown[], sourceFile: str
       const templateName = template.name as string | undefined;
       const name = templateName ? expandPlaceholders(templateName, allParams, formatConfig) : tcId;
 
-      const steps: Step[] = [];
       const templateSteps = (template.steps as Array<Record<string, unknown>>) || [];
-      for (const stepTemplate of templateSteps) {
-        if (!evaluateWhen(stepTemplate.when as string | undefined, allParams)) {
-          continue;
-        }
-        const action = expandPlaceholders(stepTemplate.action, allParams, formatConfig);
-        const expected = expandPlaceholders(stepTemplate.expected, allParams, formatConfig);
-        steps.push({ action, expected });
-      }
-
       const postconditions = (template.postconditions as Array<Record<string, unknown>>) || [];
-      for (const postTemplate of postconditions) {
-        if (!evaluateWhen(postTemplate.when as string | undefined, allParams)) {
-          continue;
+      const expandSteps = (mark: boolean): Step[] => {
+        const built: Step[] = [];
+        for (const stepTemplate of templateSteps) {
+          if (!evaluateWhen(stepTemplate.when as string | undefined, allParams)) continue;
+          built.push({
+            action: expandPlaceholders(stepTemplate.action, allParams, formatConfig, mark),
+            expected: expandPlaceholders(stepTemplate.expected, allParams, formatConfig, mark),
+          });
         }
-        if (steps.length > 0) {
-          const text = expandPlaceholders(postTemplate.text, allParams, formatConfig);
-          const lastStep = steps[steps.length - 1];
-          if (lastStep.expected) {
-            const prefix = lastStep.expected.startsWith("- ") ? "" : "- ";
-            lastStep.expected = `${prefix}${lastStep.expected}\n- ${text}`;
-          } else {
-            lastStep.expected = `- ${text}`;
+        for (const postTemplate of postconditions) {
+          if (!evaluateWhen(postTemplate.when as string | undefined, allParams)) continue;
+          if (built.length > 0) {
+            const text = expandPlaceholders(postTemplate.text, allParams, formatConfig, mark);
+            const lastStep = built[built.length - 1];
+            if (lastStep.expected) {
+              const prefix = lastStep.expected.startsWith("- ") ? "" : "- ";
+              lastStep.expected = `${prefix}${lastStep.expected}\n- ${text}`;
+            } else {
+              lastStep.expected = `- ${text}`;
+            }
           }
         }
-      }
+        return built;
+      };
+      const marked = expandSteps(true);
+      const steps = expandSteps(false).map((step, i) => ({
+        ...step,
+        ...(marked[i].action !== step.action ? { actionMarked: marked[i].action } : {}),
+        ...(marked[i].expected !== step.expected ? { expectedMarked: marked[i].expected } : {}),
+      }));
 
       const note = firstDefined(automationNote, template.automation_note, entryAutomationNote);
       const coveredBy = firstDefined(patternCoveredBy, template.covered_by, pt.covered_by);

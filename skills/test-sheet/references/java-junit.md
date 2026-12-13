@@ -65,7 +65,7 @@ parameterized_tests:
       name: "A password with {{input}} is rejected"
       steps:
         - action: "Set a new password with {{input}}"
-          expected: "The password is rejected and the old one stays valid"
+          expected: "The password with {{input}} is rejected and the old one stays valid"
 ```
 
 ## Rules for Java

@@ -537,6 +537,10 @@ result:
 order, and `{{key}}` is filled in inside their text. The entry can also carry a `name`, which headings and
 the pattern table use in place of its `id_prefix`.
 
+In a case's steps, each value a pattern filled in is drawn as a chip with a dotted underline (its tooltip is the
+pattern key it came from), so the template's own words and the pattern's values are told apart without colour. A
+value that contains a line break is not marked, and neither the Markdown copy nor search carry the marks.
+
 In the page, a case from an entry with more than one pattern shows the patterns in a table (one row per
 pattern, one column per key; columns with the same value in every row are muted), and a scope table puts a
 heading above the entry's rows. When a filter lets only some of the patterns through, the heading says how

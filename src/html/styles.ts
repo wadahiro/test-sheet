@@ -2021,6 +2021,8 @@ a.link-btn { text-decoration: none; }
 .test-case-body .steps-panel .steps-table thead th.step-no { font-size: 0; }
 .test-case-body .steps-table tbody td, .test-case-body .steps-table tbody th { padding-top: 10px; padding-bottom: 10px; }
 .test-case-body .steps-table .step-expected { border-left: 0; color: var(--fg); }
+/* A value a parameterized case filled in: a chip with a dotted underline, so it is told from the template's own words without colour. The title names the pattern key. */
+.param { padding: 0 3px; border-bottom: 1px dotted var(--fg-muted); border-radius: 3px 3px 0 0; background: var(--bg-chip); }
 .test-case-body .steps-table tbody tr.step-row { counter-increment: step; }
 /* The zebra stops short of the spine, or the stripe would paint over the line the numbered nodes sit on */
 .test-case-body .steps-table tbody tr.step-even > th.step-no { background: transparent; }

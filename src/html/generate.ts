@@ -5,7 +5,7 @@ import { dirname, resolve } from "path";
 import { fileURLToPath } from "url";
 import { gzipSync } from "zlib";
 import { Marked } from "marked";
-import type { TestSuiteTestCases } from "../testCases";
+import { PARAM_END, PARAM_KEY_END, PARAM_START, type TestSuiteTestCases } from "../testCases";
 import { STYLES } from "./styles";
 import { createCaseMarkdown } from "./caseMarkdown";
 import { formatTestData } from "./caseFormat";
@@ -191,6 +191,15 @@ function lastRunOf(tc: TestSuiteTestCases["testCases"][number], results: ResultI
   return tc.automation === "automated" || tc.automation === "semi" ? { lastRun: { status: "none" } } : {};
 }
 
+const escapeAttr = (text: string): string => text.replace(/[&"<>]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+/** The marks a parameterized case's expansion leaves around each filled-in value become a span the page can style, named by the key it came from */
+function paramSpans(rendered: string): string {
+  return rendered
+    .replaceAll(new RegExp(`${PARAM_START}([^${PARAM_KEY_END}]*)${PARAM_KEY_END}`, "g"), (_whole, key: string) => `<span class="param" title="${escapeAttr(key)}">`)
+    .replaceAll(PARAM_END, "</span>");
+}
+
 async function renderTestCase(tc: TestSuiteTestCases["testCases"][number] & { layerLabel?: string; layerDescription?: string }, { notes: notesMarked, step: stepMarked }: CaseRenderers, sources: SourceIndex | undefined, results?: ResultIndex) {
   const testDataHtml = await renderTestData(tc.test_data, notesMarked);
   return {
@@ -199,8 +208,8 @@ async function renderTestCase(tc: TestSuiteTestCases["testCases"][number] & { la
     steps: await Promise.all(
       (tc.steps ?? []).map(async (step) => ({
         ...step,
-        actionHtml: await stepMarked.parse(step.action ?? ""),
-        expectedHtml: await stepMarked.parse(step.expected ?? ""),
+        actionHtml: paramSpans(await stepMarked.parse(step.actionMarked ?? step.action ?? "")),
+        expectedHtml: paramSpans(await stepMarked.parse(step.expectedMarked ?? step.expected ?? "")),
       }))
     ),
     ...(tc.notes ? { notesHtml: await notesMarked.parse(tc.notes) } : {}),
