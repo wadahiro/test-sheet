@@ -280,6 +280,9 @@ When the row's arguments are named, the code is read against them as text (nothi
 several blocks run the same data, a block whose `.filter { it.kind == Kind.B }` names another value is dimmed when
 another block's filter matches. Dimmed code is still shown, since a wrong guess must not hide a real check.
 
+A test longer than 200 lines (`--snippet-lines <n>` changes that, at least 10) keeps its start, and the case says
+how many lines were left out ("… 113 more lines not shown"), so a cut snippet is never taken for the whole body.
+
 A data row longer than 16 lines (`--row-lines <n>` changes that, at least 4) is cut: it keeps the lines that open the
 element and, when the case ID is further down, the lines around it, with a line holding only `…` wherever lines are
 left out, so a long definition never reads as broken code. **View data row** opens the whole row.

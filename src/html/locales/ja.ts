@@ -263,6 +263,8 @@ export const ja: Record<MessageKey, string> = {
   "case.automationNote": "手動で確認",
   "case.sourceMissing": "自動化と記されていますが、このケースの ID を持つテストが見つかりません。",
   "case.sourceTruncated": "冒頭のみ",
+  "case.sourceOmitted.one": "… 残り {n} 行は非表示",
+  "case.sourceOmitted.other": "… 残り {n} 行は非表示",
   "case.sourceUnexpected": "手動と記されていますが、この ID を持つテストがあります: {where}",
   "case.sourceMentioned": "テストコードのコメントで言及されています: {where}",
 

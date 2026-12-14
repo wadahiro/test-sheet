@@ -692,3 +692,26 @@ test("a project's own check names make a helper worth showing", async () => {
     setAssertionNames([]);
   }
 });
+
+const longBody = (lines: number) => `class Spec : FunSpec({
+    test("LOGIN-001 long body") {
+${Array.from({ length: lines }, (_, i) => `        step${i}()`).join("\n")}
+    }
+})
+`;
+
+test("a long test body is shown whole up to the limit, and a cut one says how many lines are left out", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "sheet-sources-"));
+  try {
+    writeFileSync(join(dir, "Spec.kt"), longBody(150));
+    const whole = (await buildSourceIndex([dir], ["LOGIN-001"])).snippetsFor("LOGIN-001")[0];
+    expect(whole.truncated).toBe(false);
+    expect(whole.code).toContain("step149()");
+    const cut = (await buildSourceIndex([dir], ["LOGIN-001"], { snippetLines: 40 })).snippetsFor("LOGIN-001")[0];
+    expect(cut.truncated).toBe(true);
+    expect(cut.code.split("\n").length).toBe(40);
+    expect(cut.omittedLines).toBe(whole.endLine - whole.startLine + 1 - 40);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -36,6 +36,7 @@ interface CliArgs {
   tests: string[];
   results: string[];
   rowLines?: number;
+  snippetLines?: number;
   assertionNames: string[];
   layersFile?: string;
   layersScope: LayersScope;
@@ -52,6 +53,7 @@ function parseArgs(argv: string[]): CliArgs {
   const tests: string[] = [];
   const results: string[] = [];
   let rowLines: number | undefined;
+  let snippetLines: number | undefined;
   const assertionNames: string[] = [];
   let strict = false;
   let layersFile: string | undefined;
@@ -105,6 +107,12 @@ function parseArgs(argv: string[]): CliArgs {
         process.exit(1);
       }
       assertionNames.push(pattern);
+    } else if (argv[i] === "--snippet-lines") {
+      snippetLines = Number(argv[++i]);
+      if (!Number.isInteger(snippetLines) || snippetLines < 10) {
+        console.error("Error: --snippet-lines requires a whole number of at least 10");
+        process.exit(1);
+      }
     } else if (argv[i] === "--row-lines") {
       rowLines = Number(argv[++i]);
       if (!Number.isInteger(rowLines) || rowLines < 4) {
@@ -149,6 +157,8 @@ Options:
                          test last ran, found by the case ID in the test's name. Repeatable.
   --assertion <regex>    Also count calls whose name matches as checks ('has[A-Z]\\w*', 'exactly'), so helpers made
                          of them are shown and their lines are marked. Whole-word match; repeatable.
+  --snippet-lines <n>    Lines of a test's code to show (default 200). A longer test keeps its start, and the
+                         case says how many lines were left out.
   --row-lines <n>        Lines of a data row to show beside its test (default 16). A longer row keeps
                          its opening lines and the lines around the case ID, with "…" for what is left out.
   --layers-scope <all|declared>
@@ -178,7 +188,7 @@ Examples:
     process.exit(1);
   }
 
-  return { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, assertionNames, strict, layersFile, layersScope };
+  return { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, snippetLines, assertionNames, strict, layersFile, layersScope };
 }
 
 async function loadLocales(files: string[]): Promise<LocaleDefinition[]> {
@@ -199,6 +209,7 @@ interface RenderConfig {
   tests: string[];
   results: string[];
   rowLines?: number;
+  snippetLines?: number;
   assertionNames: string[];
   layersFile?: string;
   layersScope: LayersScope;
@@ -209,7 +220,7 @@ async function render(config: RenderConfig, liveReload: boolean): Promise<{ html
   for (const bad of setAssertionNames(config.assertionNames)) warn(`--assertion: not a valid regular expression, ignored: ${bad}`);
   const suites = await loadAllTestSuites(config.rootDir, config.exclude, config.layersFile ? loadLayers(config.layersFile) : undefined, config.layersScope);
   const ids = suites.flatMap((suite) => suite.testCases.map((tc) => tc._tcId ?? "")).filter(Boolean);
-  const sources = config.tests.length > 0 ? await buildSourceIndex(config.tests, ids, { rowLines: config.rowLines }) : undefined;
+  const sources = config.tests.length > 0 ? await buildSourceIndex(config.tests, ids, { rowLines: config.rowLines, snippetLines: config.snippetLines }) : undefined;
   const results = config.results.length > 0 ? await buildResultIndex(config.results, ids) : undefined;
   const html = await generateHtml(suites, { liveReload, locales: config.locales, autolinks: config.autolinks, sources, results, assertionNames: config.assertionNames });
   return { html };
@@ -315,8 +326,8 @@ function serve(config: RenderConfig, port: number) {
 }
 
 async function main() {
-  const { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, assertionNames, strict, layersFile, layersScope } = parseArgs(process.argv.slice(2));
-  const config: RenderConfig = { rootDir, exclude, locales: await loadLocales(localeFiles), autolinks, tests, results, rowLines, assertionNames, layersFile, layersScope };
+  const { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, snippetLines, assertionNames, strict, layersFile, layersScope } = parseArgs(process.argv.slice(2));
+  const config: RenderConfig = { rootDir, exclude, locales: await loadLocales(localeFiles), autolinks, tests, results, rowLines, snippetLines, assertionNames, layersFile, layersScope };
 
   if (outFile) {
     await generateStatic(config, outFile, strict);

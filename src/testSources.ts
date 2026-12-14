@@ -18,8 +18,10 @@ export interface SourceSnippet {
   startLine: number;
   endLine: number;
   code: string;
-  /** The method was longer than `MAX_SNIPPET_LINES`, so only its start is kept */
+  /** The method was longer than the snippet limit, so only its start is kept */
   truncated: boolean;
+  /** How many lines after the last one kept were left out; present with `truncated` */
+  omittedLines?: number;
   containers?: SourceContainer[];
   /** What the test checks, as its own name says it (its @DisplayName or Kotest name, without the case ID); absent when the name cannot be read */
   title?: string;
@@ -143,7 +145,8 @@ export interface SourceSymbol {
 }
 
 const MAX_FILE_BYTES = 1_000_000;
-const MAX_SNIPPET_LINES = 80;
+export const DEFAULT_SNIPPET_LINES = 200;
+const MAX_SNIPPET_LINES = DEFAULT_SNIPPET_LINES;
 /** Lines kept around a hit that no method could be found for (a language without braces, data in another file from its loop) */
 const WINDOW_LINES = 12;
 /** How far below an ID its method's opening brace may sit (annotations, a long signature) */
@@ -688,7 +691,7 @@ function dataTitle(file: SourceFile, shape: FileShape, plan: SnippetPlan, id: st
   return named === undefined ? undefined : withoutLeadingId(named, id);
 }
 
-function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, into: Map<string, SourceSnippet[]>, mentions: Map<string, SourceMention[]>, files: SourceFile[], shapes: Map<SourceFile, FileShape>, rowLines: number): void {
+function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, into: Map<string, SourceSnippet[]>, mentions: Map<string, SourceMention[]>, files: SourceFile[], shapes: Map<SourceFile, FileShape>, rowLines: number, snippetLines: number): void {
   let shape: FileShape | null = null;
   const shown = relative(file.base, file.path).replaceAll("\\", "/");
   const mentionedLines = new Set<string>();
@@ -721,8 +724,8 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
         continue;
       }
 
-      const truncated = range.end - range.start + 1 > MAX_SNIPPET_LINES;
-      const end = truncated ? range.start + MAX_SNIPPET_LINES - 1 : range.end;
+      const truncated = range.end - range.start + 1 > snippetLines;
+      const end = truncated ? range.start + snippetLines - 1 : range.end;
       const enclosing = shape.braces.filter((pair) => contains(pair, shape!.starts[range.start]));
       const setup = enclosing.flatMap((pair) => setupWithin(shape!, pair)).slice(0, MAX_SETUP_BLOCKS);
       const containers = enclosing.flatMap((pair): SourceContainer[] => {
@@ -750,6 +753,7 @@ function snippetsInFile(file: SourceFile, ids: Set<string>, pattern: RegExp, int
         endLine: end + 1,
         code: shape.lines.slice(range.start, end + 1).join("\n"),
         truncated,
+        ...(truncated ? { omittedLines: range.end - end } : {}),
       };
       seen.push({ range, snippet });
       taken.set(id, seen);
@@ -965,8 +969,9 @@ function mentionsTest(files: SourceFile[], name: string): boolean {
 }
 
 /** Reads the files the patterns name and finds, for each ID, the test code that mentions it */
-export async function buildSourceIndex(patterns: string[], ids: string[], options: { rowLines?: number } = {}): Promise<SourceIndex> {
+export async function buildSourceIndex(patterns: string[], ids: string[], options: { rowLines?: number; snippetLines?: number } = {}): Promise<SourceIndex> {
   const rowLines = Math.max(4, options.rowLines ?? DEFAULT_ROW_LINES);
+  const snippetLines = Math.max(10, options.snippetLines ?? DEFAULT_SNIPPET_LINES);
   const { files } = await readSourceFiles(patterns);
   const found = new Map<string, SourceSnippet[]>();
   const mentions = new Map<string, SourceMention[]>();
@@ -976,7 +981,7 @@ export async function buildSourceIndex(patterns: string[], ids: string[], option
     const pattern = new RegExp(`(?<![\\w-])(${alternatives})(?![\\w-])`, "g");
     const idSet = new Set(ids);
     const shapes = new Map<SourceFile, FileShape>();
-    for (const file of files) snippetsInFile(file, idSet, pattern, found, mentions, files, shapes, rowLines);
+    for (const file of files) snippetsInFile(file, idSet, pattern, found, mentions, files, shapes, rowLines, snippetLines);
   }
   const byPath = new Map(files.map((file) => [posix.join(file.shownBase, relative(file.base, file.path).replaceAll("\\", "/")), file.text]));
   let symbols: Map<string, SourceSymbol[]> | undefined;

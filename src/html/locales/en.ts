@@ -274,6 +274,8 @@ export const en = {
   "case.automationNote": "Checked by hand",
   "case.sourceMissing": "No test carries this case's ID, although it is marked as automated.",
   "case.sourceTruncated": "start only",
+  "case.sourceOmitted.one": "… {n} more line not shown",
+  "case.sourceOmitted.other": "… {n} more lines not shown",
   "case.sourceUnexpected": "Marked manual, but a test carries its ID: {where}",
   "case.sourceMentioned": "Mentioned in test code comments: {where}",
 

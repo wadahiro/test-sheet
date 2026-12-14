@@ -1712,7 +1712,7 @@ function CaseSources({ sources, lastRun }: { sources: SourceSnippet[]; lastRun?:
             <figcaption class=${source.title ? "source-head has-title" : "source-head"}>
               ${source.title ? html`<span class="source-title">${source.title}</span>` : null}
               <span class="source-path" title=${source.path}>${source.file}:${source.startLine}${source.endLine > source.startLine ? `–${source.endLine}` : ""}</span>
-              ${source.truncated ? html`<span class="source-truncated">${t("case.sourceTruncated")}</span>` : null}
+              ${source.truncated ? html`<span class="source-truncated">${source.omittedLines ? tn("case.sourceOmitted", source.omittedLines) : t("case.sourceTruncated")}</span>` : null}
               ${viewButtons(source)}
             </figcaption>
             ${source.rows?.length
