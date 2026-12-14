@@ -566,6 +566,9 @@ result:
 order, and `{{key}}` is filled in inside their text. The entry can also carry a `name`, which headings and
 the pattern table use in place of its `id_prefix`.
 
+A pattern table of more than 8 rows folds to the open case and two rows either side, with a row saying how many
+are hidden; clicking it shows them all, and "Show only nearby rows" folds it again.
+
 In a case's steps, each value a pattern filled in is drawn as a chip with a dotted underline (its tooltip is the
 pattern key it came from), so the template's own words and the pattern's values are told apart without colour. A
 value that contains a line break is not marked, and neither the Markdown copy nor search carry the marks.

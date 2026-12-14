@@ -1110,7 +1110,12 @@ function patternSiblings(tc: TestCase): TestCase[] {
  * The patterns of the entry a case came from, side by side. A column whose value is the same in every row is
  * dimmed so the ones that differ show. Another row opens in place when the page lists it, and is a link otherwise.
  */
+/** A table longer than this shows only the rows near the open case; the reader opens the rest with one click */
+const PATTERN_FOLD_OVER = 8;
+const PATTERN_NEIGHBOURS = 2;
+
 function PatternTable({ tc }: { tc: TestCase }) {
+  const [showAll, setShowAll] = useState(false);
   const nav = useContext(CaseNavContext);
   const reveal = useContext(RevealPatternsContext);
   const siblings = patternSiblings(tc);
@@ -1120,6 +1125,9 @@ function PatternTable({ tc }: { tc: TestCase }) {
   // What the code holds for each pattern; the column is there only when some pattern has any
   const codeOf = (sibling: TestCase): string => (sibling.sources ?? []).flatMap((source) => (source.rows ?? []).map((row) => row.code)).join("\n");
   const hasCode = siblings.some((sibling) => codeOf(sibling) !== "");
+  const foldable = siblings.length > PATTERN_FOLD_OVER;
+  const near = (index: number) => !foldable || showAll || Math.abs(index - position) <= PATTERN_NEIGHBOURS;
+  const columns = keys.length + 1 + (hasCode ? 1 : 0);
   const open = (other: TestCase, label: string, children: ComponentChildren) =>
     nav
       ? html`<button class="link-btn" title=${label} aria-label=${label} onClick=${() => { if (!nav.order.includes(other._tcId)) reveal?.(other._tcId); nav.go(other._tcId); }}>${children}</button>`
@@ -1127,15 +1135,26 @@ function PatternTable({ tc }: { tc: TestCase }) {
   return html`<section class="pattern-table-wrap panel">
     <h5 class="eyebrow panel-head">
       ${t("pattern.title", { n: position + 1, total: siblings.length, name: tc.pattern!.groupName })}
+      ${foldable && showAll ? html`<button class="link-btn pattern-fold" onClick=${() => setShowAll(false)}>${t("pattern.fewer")}</button>` : null}
     </h5>
     <table class="pattern-table">
       <thead><tr><th>${t("pattern.id")}</th>${keys.map((key) => html`<th key=${key} class=${differs(key) ? "" : "pattern-same"}>${key}</th>`)}${hasCode ? html`<th>${t("pattern.code")}</th>` : null}</tr></thead>
       <tbody>
-        ${siblings.map((sibling) => html`<tr key=${sibling._tcId} class=${sibling === tc ? "pattern-current" : ""} aria-current=${sibling === tc ? "true" : undefined}>
+        ${siblings.map((sibling, index) => {
+          if (!near(index)) {
+            if (near(index - 1) || index === 0) {
+              let end = index;
+              while (end + 1 < siblings.length && !near(end + 1)) end++;
+              return html`<tr key=${`gap${index}`} class="pattern-gap"><td colspan=${columns}><button class="link-btn" onClick=${() => setShowAll(true)}>${t("pattern.hidden", { n: end - index + 1 })}</button></td></tr>`;
+            }
+            return null;
+          }
+          return html`<tr key=${sibling._tcId} class=${sibling === tc ? "pattern-current" : ""} aria-current=${sibling === tc ? "true" : undefined}>
           <td>${sibling === tc ? sibling._tcId : open(sibling, t("pattern.open", { id: sibling._tcId }), sibling._tcId)}</td>
           ${keys.map((key) => html`<td key=${key} class=${differs(key) ? "" : "pattern-same"} dangerouslySetInnerHTML=${{ __html: sibling.pattern!.valuesHtml[key] ?? "" }} />`)}
           ${hasCode ? html`<td class="pattern-code">${codeOf(sibling)}</td>` : null}
-        </tr>`)}
+        </tr>`;
+        })}
       </tbody>
     </table>
   </section>`;

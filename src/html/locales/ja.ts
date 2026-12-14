@@ -179,6 +179,8 @@ export const ja: Record<MessageKey, string> = {
   "pattern.code": "テストコード上の行",
   "pattern.title": "パターン {n} / {total}: {name}",
   "pattern.id": "ID",
+  "pattern.hidden": "▸ ほか {n} 行を表示",
+  "pattern.fewer": "近くの行だけにする",
   "pattern.open": "{id} を開く",
   "case.note": "備考",
   "badge.obsolete": "廃止",

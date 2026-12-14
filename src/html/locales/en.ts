@@ -190,6 +190,8 @@ export const en = {
   "pattern.code": "In the test code",
   "pattern.title": "Pattern {n} of {total}: {name}",
   "pattern.id": "ID",
+  "pattern.hidden": "▸ {n} more rows: show all",
+  "pattern.fewer": "Show only nearby rows",
   "pattern.open": "Open {id}",
   "case.note": "Note",
   "badge.obsolete": "obsolete",

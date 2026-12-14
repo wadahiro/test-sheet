@@ -2102,6 +2102,8 @@ a.link-btn { text-decoration: none; }
 .pattern-table td > :last-child { margin-bottom: 0; }
 /* Colour alone must not tell the columns apart, so the shared ones also lose their weight */
 .pattern-table .pattern-same { color: var(--fg-muted); font-weight: 400; }
+.pattern-table .pattern-gap td { background: var(--bg-subtle); text-align: center; padding: 2px 10px; }
+.pattern-fold { margin-left: 0.75rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
 .pattern-table .pattern-current td { background: var(--accent-bg); font-weight: 600; }
 .pattern-table .pattern-current .pattern-same { font-weight: 400; }
 
