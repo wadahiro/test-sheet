@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { buildSourceIndex } from "./testSources";
+import { setAssertionNames } from "./assertions";
 
 async function indexed(code: string, ids: string[], name = "Spec.kt") {
   const dir = mkdtempSync(join(tmpdir(), "sheet-sources-"));
@@ -531,7 +532,7 @@ async function helpersFor(files: Record<string, string>, id: string) {
   }
 }
 
-test("only a helper that holds a check is shown, found by a call without a receiver", async () => {
+test("only a helper that holds a check is shown, whether called plainly or on a receiver", async () => {
   const found = await helpersFor(
     {
       "Spec.kt": `class Spec {
@@ -555,8 +556,24 @@ test("only a helper that holds a check is shown, found by a call without a recei
     },
     "LOGIN-001"
   );
-  expect(found.map((helper) => helper.name)).toEqual(["loggedIn"]);
+  expect(found.map((helper) => helper.name)).toEqual(["loggedIn", "assertDone"]);
   expect(found[0].code).toContain("assertThat(session.token)");
+});
+
+test("a helper that only dispatches is shown with the helper that holds the check", async () => {
+  const found = await helpersFor(
+    {
+      "Spec.kt": `class Spec {
+    @Test
+    @DisplayName("LOGIN-001 logs in")
+    fun logsIn() { fixture.runFlow(Flow.A) }
+    private fun runFlow(flow: Flow) = when (flow) { Flow.A -> doA() }
+    private fun doA() { assertThat(1).isEqualTo(1) }
+}`,
+    },
+    "LOGIN-001"
+  );
+  expect(found.map((helper) => helper.name)).toEqual(["runFlow", "doA"]);
 });
 
 test("a name declared twice is not shown, since which one is meant cannot be told", async () => {
@@ -656,4 +673,22 @@ fun a() {
 }
 `, ["LOGIN-001"]);
   expect(found.length).toBeGreaterThanOrEqual(2);
+});
+
+test("a project's own check names make a helper worth showing", async () => {
+  const code = {
+    "Spec.kt": `class Spec {
+    @Test
+    @DisplayName("LOGIN-001 logs in")
+    fun logsIn() { fixture.checkItems() }
+    private fun checkItems() { items.hasItem("a").exactly(1) }
+}`,
+  };
+  expect(await helpersFor(code, "LOGIN-001")).toEqual([]);
+  setAssertionNames(["has[A-Z]\\w*", "exactly"]);
+  try {
+    expect((await helpersFor(code, "LOGIN-001")).map((helper) => helper.name)).toEqual(["checkItems"]);
+  } finally {
+    setAssertionNames([]);
+  }
 });

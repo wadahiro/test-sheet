@@ -1,7 +1,7 @@
 // Browser-side UI (Preact + htm). Bundled by src/html/generate.ts via Bun.build()
 // and inlined into the generated HTML.
 
-import { assertionLines } from "../assertions";
+import { assertionLines, setAssertionNames } from "../assertions";
 import { splitCaseReferences } from "../caseReferences";
 import { h, render, createContext, type ComponentChildren } from "preact";
 import { useState, useCallback, useEffect, useMemo, useRef, useContext } from "preact/hooks";
@@ -133,6 +133,7 @@ declare global {
     __SOURCE_FILES__?: Record<string, string>;
     /** Where each name the code uses is declared, for the names that can be followed to a file in the page */
     __SOURCE_SYMBOLS__?: Record<string, SourceSymbol[]>;
+    __ASSERTION_NAMES__?: string[];
   }
 }
 
@@ -4574,6 +4575,7 @@ function ThemeToggle() {
 
 const LANG_STORAGE_KEY = "test-sheet-lang";
 
+setAssertionNames(window.__ASSERTION_NAMES__ ?? []);
 const LOCALES = mergeLocales(window.__LOCALES__ ?? []);
 
 function readStoredLang(): string | null {

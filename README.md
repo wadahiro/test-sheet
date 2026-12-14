@@ -258,8 +258,9 @@ are not part of the text: copying gives the code as written.
 
 In a test body, a line that states what is checked (`assertThat(…)`, `assertEquals(…)`, `verify(…)`, `shouldBe …`, `should…`) has a ✓ in
 the left margin, so a reviewer can read just those lines against the case's expected results. Lines are recognised by
-the name of the call, so a home-grown assertion helper with another name is not marked, and a body with no mark
-may check through a helper it calls.
+the name of the call, so a home-grown assertion helper with another name is not marked unless you name it with
+`--assertion <regex>` (repeatable, matched as a whole word: `--assertion 'has[A-Z]\w*' --assertion exactly`); a body
+with no mark may check through a helper it calls.
 
 Setup that runs before the test and is written in the same file, directly inside the class or container the test
 sits in (`@BeforeEach`, `@BeforeAll`, Kotest's `beforeTest { }`, `beforeEach { }`, `beforeSpec { }`), is listed in a
@@ -268,10 +269,11 @@ class or added by an extension or listener elsewhere is not found, so an empty l
 
 Below the code, **Checks in helpers this test calls** lists, expanded, the helper functions the body calls whose
 body holds a check (up to 30 lines, assertions marked), so a reader learns that part of what the test verifies is
-not in its body. Only a call written without a receiver (`loggedIn(...)`, not `page.assertDone()`) counts, the
+not in its body. A call counts with or without a receiver (`loggedIn(...)`, `fixture.checkFoo(...)`), the
 declaration must be the only one of its name in the code `--tests` read (with two there is no telling which one the
 test means), and a helper with no check in it is left out: the name in the body already leads to its code in the
-viewer, where the assertion lines are marked too. One level only.
+viewer, where the assertion lines are marked too. A helper counts as holding a check if it, or a function it calls
+(two calls deep), asserts; one that only dispatches is shown with the functions it hands the check to.
 
 A data row longer than 16 lines (`--row-lines <n>` changes that, at least 4) is cut: it keeps the lines that open the
 element and, when the case ID is further down, the lines around it, with a line holding only `…` wherever lines are

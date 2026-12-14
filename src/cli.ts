@@ -21,6 +21,7 @@ import { generateHtml } from "./html/generate";
 import type { LocaleDefinition } from "./html/i18n";
 import { loadLocaleFile, localeTemplate } from "./locales";
 import { buildResultIndex } from "./testResults";
+import { setAssertionNames } from "./assertions";
 import { buildSourceIndex, testRoots } from "./testSources";
 import { parseAutolinkRules, type AutolinkRule } from "./autolinks";
 import { warn, warningCount } from "./warnings";
@@ -35,6 +36,7 @@ interface CliArgs {
   tests: string[];
   results: string[];
   rowLines?: number;
+  assertionNames: string[];
   layersFile?: string;
   layersScope: LayersScope;
   strict: boolean;
@@ -50,6 +52,7 @@ function parseArgs(argv: string[]): CliArgs {
   const tests: string[] = [];
   const results: string[] = [];
   let rowLines: number | undefined;
+  const assertionNames: string[] = [];
   let strict = false;
   let layersFile: string | undefined;
   let layersScope: LayersScope = "all";
@@ -95,6 +98,13 @@ function parseArgs(argv: string[]): CliArgs {
         process.exit(1);
       }
       results.push(pattern);
+    } else if (argv[i] === "--assertion") {
+      const pattern = argv[++i];
+      if (!pattern) {
+        console.error("Error: --assertion requires a regular expression");
+        process.exit(1);
+      }
+      assertionNames.push(pattern);
     } else if (argv[i] === "--row-lines") {
       rowLines = Number(argv[++i]);
       if (!Number.isInteger(rowLines) || rowLines < 4) {
@@ -137,6 +147,8 @@ Options:
                          comment is a mention, not a test. Repeatable.
   --results <dir|glob>   Read JUnit-style XML reports (Gradle, Maven, Kotest) and show how each case's
                          test last ran, found by the case ID in the test's name. Repeatable.
+  --assertion <regex>    Also count calls whose name matches as checks ('has[A-Z]\\w*', 'exactly'), so helpers made
+                         of them are shown and their lines are marked. Whole-word match; repeatable.
   --row-lines <n>        Lines of a data row to show beside its test (default 16). A longer row keeps
                          its opening lines and the lines around the case ID, with "…" for what is left out.
   --layers-scope <all|declared>
@@ -166,7 +178,7 @@ Examples:
     process.exit(1);
   }
 
-  return { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, strict, layersFile, layersScope };
+  return { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, assertionNames, strict, layersFile, layersScope };
 }
 
 async function loadLocales(files: string[]): Promise<LocaleDefinition[]> {
@@ -187,17 +199,19 @@ interface RenderConfig {
   tests: string[];
   results: string[];
   rowLines?: number;
+  assertionNames: string[];
   layersFile?: string;
   layersScope: LayersScope;
 }
 
 /** Test code is searched afresh on every render, so a saved test file shows up on the next reload */
 async function render(config: RenderConfig, liveReload: boolean): Promise<{ html: string }> {
+  for (const bad of setAssertionNames(config.assertionNames)) warn(`--assertion: not a valid regular expression, ignored: ${bad}`);
   const suites = await loadAllTestSuites(config.rootDir, config.exclude, config.layersFile ? loadLayers(config.layersFile) : undefined, config.layersScope);
   const ids = suites.flatMap((suite) => suite.testCases.map((tc) => tc._tcId ?? "")).filter(Boolean);
   const sources = config.tests.length > 0 ? await buildSourceIndex(config.tests, ids, { rowLines: config.rowLines }) : undefined;
   const results = config.results.length > 0 ? await buildResultIndex(config.results, ids) : undefined;
-  const html = await generateHtml(suites, { liveReload, locales: config.locales, autolinks: config.autolinks, sources, results });
+  const html = await generateHtml(suites, { liveReload, locales: config.locales, autolinks: config.autolinks, sources, results, assertionNames: config.assertionNames });
   return { html };
 }
 
@@ -301,8 +315,8 @@ function serve(config: RenderConfig, port: number) {
 }
 
 async function main() {
-  const { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, strict, layersFile, layersScope } = parseArgs(process.argv.slice(2));
-  const config: RenderConfig = { rootDir, exclude, locales: await loadLocales(localeFiles), autolinks, tests, results, rowLines, layersFile, layersScope };
+  const { rootDir, port, outFile, exclude, localeFiles, autolinks, tests, results, rowLines, assertionNames, strict, layersFile, layersScope } = parseArgs(process.argv.slice(2));
+  const config: RenderConfig = { rootDir, exclude, locales: await loadLocales(localeFiles), autolinks, tests, results, rowLines, assertionNames, layersFile, layersScope };
 
   if (outFile) {
     await generateStatic(config, outFile, strict);

@@ -231,6 +231,8 @@ export interface GenerateHtmlOptions {
   sources?: SourceIndex;
   /** Reports of how the tests last ran; see src/testResults.ts */
   results?: ResultIndex;
+  /** Extra names that count as a check, as regular expressions; the page marks lines by them too */
+  assertionNames?: string[];
 }
 
 /** JSON inside a <script> block ends at the first "</script>", whatever string it sits in */
@@ -239,7 +241,7 @@ function jsonForScript(value: unknown): string {
 }
 
 export async function generateHtml(suites: TestSuiteTestCases[], options: GenerateHtmlOptions = {}): Promise<string> {
-  const { liveReload = false, locales = [], autolinks: globalAutolinks = [], sources, results } = options;
+  const { liveReload = false, locales = [], autolinks: globalAutolinks = [], sources, results, assertionNames = [] } = options;
   const bundledJs = await bundleApp();
   // Across every suite, since a case may point at one in another suite
   checkCoverage(suites.flatMap((suite) => suite.testCases), sources);
@@ -313,6 +315,7 @@ export async function generateHtml(suites: TestSuiteTestCases[], options: Genera
 <script type="application/json" id="test-case-data">${jsonForScript(pageSuites)}</script>
 <script type="application/json" id="locale-data">${jsonForScript(locales)}</script>
 <script type="application/json" id="source-files">${jsonForScript(sourceFiles)}</script>
+<script type="application/json" id="assertion-names">${jsonForScript(assertionNames)}</script>
 <script type="application/json" id="source-symbols">${jsonForScript(sourceSymbols)}</script>
 <script type="module">
 window.__SUITES__ = JSON.parse(document.getElementById("test-case-data").textContent);
@@ -320,6 +323,7 @@ window.__LOCALES__ = JSON.parse(document.getElementById("locale-data").textConte
 // Looked up by arbitrary identifiers, so a plain object would answer "toString" with Object.prototype's function
 window.__SOURCE_FILES__ = Object.assign(Object.create(null), JSON.parse(document.getElementById("source-files").textContent));
 window.__SOURCE_SYMBOLS__ = Object.assign(Object.create(null), JSON.parse(document.getElementById("source-symbols").textContent));
+window.__ASSERTION_NAMES__ = JSON.parse(document.getElementById("assertion-names").textContent);
 window.__LIVE_RELOAD__ = ${liveReload};
 ${bundledJs}
 </script>

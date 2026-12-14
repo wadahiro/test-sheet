@@ -830,6 +830,7 @@ function rowOf(file: SourceFile, shape: FileShape, plan: SnippetPlan, files: Sou
 
 const MAX_HELPERS = 6;
 const MAX_HELPER_LINES = 30;
+const HELPER_DEPTH = 2;
 
 /** Whether the line declares a function of this name (not a type, a value, or a call) */
 function isFunctionDeclaration(line: string, name: string): boolean {
@@ -983,22 +984,45 @@ export async function buildSourceIndex(patterns: string[], ids: string[], option
     snippetsFor: (id) => found.get(id) ?? [],
     helpersOf(snippet) {
       symbols ??= symbolIndex(files, new Map());
-      const body = snippet.code.replace(/"(?:[^"\\]|\\.)*"/g, '""');
-      const names = [...new Set([...body.matchAll(/(?<![\w.])(?<!\bnew\s)([A-Za-z_]\w*)\s*\(/g)].map((call) => call[1]))];
-      return names.flatMap((name): SourceHelper[] => {
+      const declaredFunction = (name: string): { place: SourceSymbol; all: string[] } | undefined => {
         const places = symbols!.get(name) ?? [];
         const place = places.length === 1 ? places[0] : undefined;
         const text = place && byPath.get(place.path);
-        if (!place || text === undefined) return [];
-        if (place.path === snippet.path && place.line >= snippet.startLine && place.line <= snippet.endLine) return [];
+        if (!place || text === undefined) return undefined;
         const lines = text.split("\n");
-        if (!isFunctionDeclaration(lines[place.line - 1] ?? "", name)) return [];
-        const all = lines.slice(place.start - 1, place.end);
-        if (assertionLines(all.join("\n")).length === 0) return [];
+        if (!isFunctionDeclaration(lines[place.line - 1] ?? "", name)) return undefined;
+        return { place, all: lines.slice(place.start - 1, place.end) };
+      };
+      // `fixture.verifyFoo(…)` counts as well as `verifyFoo(…)`: only a name that is declared exactly once is followed, which is what keeps a library call out
+      const calledIn = (code: string): string[] => [...new Set([...code.replace(/"(?:[^"\\]|\\.)*"/g, '""').matchAll(/(?<![\w])(?<!\bnew\s)(?:[A-Za-z_]\w*\??\s*\.\s*)?([A-Za-z_]\w*)\s*\(/g)].map((call) => call[1]))];
+      // A function holds a check if it asserts, or a function it calls does, within HELPER_DEPTH calls
+      const holdsCheck = (name: string, depth: number, seen: Set<string>): boolean => {
+        const found = declaredFunction(name);
+        if (!found || seen.has(name)) return false;
+        const code = found.all.join("\n");
+        if (assertionLines(code).length > 0) return true;
+        if (depth <= 1) return false;
+        seen.add(name);
+        return calledIn(code).some((next) => holdsCheck(next, depth - 1, seen));
+      };
+      const shown = new Map<string, SourceHelper>();
+      const show = (name: string): void => {
+        const found = declaredFunction(name);
+        if (!found || shown.has(name)) return;
+        const { place, all } = found;
+        if (place.path === snippet.path && place.line >= snippet.startLine && place.line <= snippet.endLine) return;
         const kept = all.slice(0, MAX_HELPER_LINES);
         const indent = Math.min(...kept.filter((line) => line.trim() !== "").map((line) => line.length - line.trimStart().length));
-        return [{ name, path: place.path, startLine: place.start, code: kept.map((line) => line.slice(indent)).join("\n").trimEnd(), truncated: all.length > kept.length }];
-      }).slice(0, MAX_HELPERS);
+        shown.set(name, { name, path: place.path, startLine: place.start, code: kept.map((line) => line.slice(indent)).join("\n").trimEnd(), truncated: all.length > kept.length });
+      };
+      for (const name of calledIn(snippet.code)) {
+        if (!holdsCheck(name, HELPER_DEPTH, new Set())) continue;
+        show(name);
+        // A helper that only dispatches shows the helpers it hands the check to, one level further
+        const code = declaredFunction(name)?.all.join("\n") ?? "";
+        if (assertionLines(code).length === 0) for (const next of calledIn(code)) if (holdsCheck(next, 1, new Set())) show(next);
+      }
+      return [...shown.values()].slice(0, MAX_HELPERS);
     },
     hasTest: (name) => mentionsTest(files, name),
     mentionsOf: (id) => mentions.get(id) ?? [],
