@@ -617,3 +617,43 @@ test("a row that fits is shown whole, unmarked", async () => {
   expect(found[0].rows![0].truncated).toBeUndefined();
   expect(found[0].rows![0].code).not.toContain("…");
 });
+
+const sharedTable = (extra: string) => `val CASES = listOf(Case("LOGIN-001", "a"), Case("LOGIN-002", "b"))
+
+class Spec : FunSpec({
+    include(withTests<Case>("login", CASES.filter { it.on }) { case ->
+        case.run()
+    })
+    ${extra}
+})
+`;
+
+test("a check that loops over the same table is not shown as the test that runs a row", async () => {
+  const [found] = await snippets(sharedTable(`CASES.mapNotNull { case ->
+        case.validate()
+    }`), ["LOGIN-001"]);
+  expect(found).toHaveLength(1);
+  expect(found[0].code).toContain("case.run()");
+});
+
+test("a line marked test-sheet: ignore is not a consumer", async () => {
+  const [found] = await snippets(sharedTable(`CASES.forEach { case -> // test-sheet: ignore
+        case.validate()
+    }`), ["LOGIN-001"]);
+  expect(found).toHaveLength(1);
+});
+
+test("when no block registers tests, every consumer is still shown", async () => {
+  const [found] = await snippets(`val CASES = listOf(Case("LOGIN-001", "a"))
+
+fun a() {
+    CASES.forEach { c ->
+        c.one()
+    }
+    CASES.forEach { c ->
+        c.two()
+    }
+}
+`, ["LOGIN-001"]);
+  expect(found.length).toBeGreaterThanOrEqual(2);
+});

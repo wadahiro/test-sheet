@@ -277,6 +277,11 @@ A data row longer than 16 lines (`--row-lines <n>` changes that, at least 4) is 
 element and, when the case ID is further down, the lines around it, with a line holding only `…` wherever lines are
 left out, so a long definition never reads as broken code. **View data row** opens the whole row.
 
+When data is held in a variable, each block opened on a line that names it counts as a consumer of its rows. If any of
+those blocks is a call that registers tests (`withData(…)`, `withTests<T>(…)`, `forAll(…)`, `test("…")`,
+`dynamicTest(…)`), only those are shown, so a check that merely walks the same table is left out. To leave any other
+line out, put `test-sheet: ignore` in a comment on it.
+
 A data-driven test (one body run over rows) is named from its row where that can be read without running it:
 a property (`withTests(Row::title, ROWS)`, `{ it.title }`, `{ row -> row.title }`) or a string template over
 properties (`{ "${it.id}: ${it.title} (${it.days} days)" }`) whose values are written in the row as string or

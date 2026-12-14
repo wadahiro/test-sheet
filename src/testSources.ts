@@ -373,10 +373,20 @@ function loopsOver(shape: FileShape, text: string, name: string, declaration: Br
     if (declaredName(text.slice(shape.starts[line], at)) && argDepthAt(shape, at) === argDepthAt(shape, shape.starts[line])) continue;
     // Inline lambdas in filter/sortedBy belong to the loop expression, not its body.
     const block = shape.braces.filter((pair) => pair.open > at && lineOf(shape.starts, pair.open) === line && lineOf(shape.starts, pair.close) > line).at(-1);
-    if (block) blocks.set(block.open, block);
+    if (!block || IGNORED_LINE.test(shape.lines[line])) continue;
+    blocks.set(block.open, block);
   }
-  return [...blocks.values()];
+  const all = [...blocks.values()];
+  // A check that walks the same table (every ID is unique, the cells match the spec) is not what runs a row. Which
+  // block is arbitrary code, so the rule only narrows when some block is plainly a test registration.
+  const registering = all.filter((pair) => REGISTERS_TESTS.test(shape.lines[lineOf(shape.starts, pair.open)].slice(0, pair.open - shape.starts[lineOf(shape.starts, pair.open)])));
+  return registering.length > 0 ? registering : all;
 }
+
+/** A line that opts out of being read as a consumer of the data it names */
+const IGNORED_LINE = /test-sheet:\s*ignore\b/;
+/** A call that registers tests over data: `withData(…)`, `withTests<T>(…)`, `forAll(…)`, `test("…")`, `dynamicTest(…)` */
+const REGISTERS_TESTS = /\b(?:with[A-Z]\w*|forAll\w*|dynamic(?:Test|Container)|parameterized\w*|x?test|it|should|context|describe)\s*[(<]/;
 
 /** Calls and annotations that name a test; an ID in their argument is the test's own name, not a row of data */
 const TEST_CALLS = /\b(?:x?test|it|should|then|context|describe|given|when|and|feature|scenario|expect)\s*$/;
