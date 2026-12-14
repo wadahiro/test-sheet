@@ -190,6 +190,8 @@ export const en = {
   "pattern.code": "In the test code",
   "pattern.title": "Pattern {n} of {total}: {name}",
   "pattern.id": "ID",
+  "source.otherBlock": "This block runs rows with other values (read from its filter, not evaluated), so it is dimmed.",
+  "source.otherBranches": "Dimmed: branches for other values of this row (matched by text, not evaluated).",
   "pattern.hidden": "▸ {n} more rows: show all",
   "pattern.fewer": "Show only nearby rows",
   "pattern.open": "Open {id}",

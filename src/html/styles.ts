@@ -1863,6 +1863,9 @@ a.link-btn { text-decoration: none; }
   user-select: none;
 }
 /* A gutter mark for each line that checks something; a glyph, so colour alone does not carry it. It sits in the pre's left padding so the code's own indentation is untouched */
+.source-snippet-other pre, .source-snippet-other .source-row { opacity: 0.55; }
+.dim-line { opacity: 0.5; }
+.source-narrowed { margin: 0 0 4px; font-size: 0.8rem; color: var(--fg-muted); }
 .source-snippet pre.has-asserts { position: relative; padding-left: 26px; }
 /* Zero width and inline-block, not absolute: an absolutely placed element is block level, and a selection would then copy a line break after it */
 .assert-mark { position: relative; display: inline-block; width: 0; height: 1.4em; vertical-align: top; overflow: visible; user-select: none; }

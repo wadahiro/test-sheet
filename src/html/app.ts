@@ -3,6 +3,7 @@
 
 import { assertionLines, setAssertionNames } from "../assertions";
 import { splitCaseReferences } from "../caseReferences";
+import { dimmedBranchLines, runsRow } from "../rowNarrowing";
 import { h, render, createContext, type ComponentChildren } from "preact";
 import { useState, useCallback, useEffect, useMemo, useRef, useContext } from "preact/hooks";
 import htmBind from "htm";
@@ -1370,7 +1371,7 @@ const HINT_MARK = "\uE000";
 const HINT_BASE = 0xe100;
 
 /** `hints[i].at` is the offset after which the value `hints[i].value` is drawn, as an editor does for a variable it can resolve */
-function HighlightedCode({ code, file, linked, hints = [], asserted = [] }: { code: string; file: string; linked?: (name: string, member: boolean) => boolean; hints?: { at: number; value: string }[]; asserted?: number[] }) {
+function HighlightedCode({ code, file, linked, hints = [], asserted = [], dimmed = [] }: { code: string; file: string; linked?: (name: string, member: boolean) => boolean; hints?: { at: number; value: string }[]; asserted?: number[]; dimmed?: number[] }) {
   const hinted = [...hints].sort((a, b) => b.at - a.at).reduce((text, hint) => text.slice(0, hint.at) + HINT_MARK + String.fromCharCode(HINT_BASE + hints.indexOf(hint)) + text.slice(hint.at), code);
   // Line marks go in after the hints: the hints' offsets are positions in the code as given
   const marked = asserted.length === 0 ? hinted : hinted.split("\n").map((line, index) => (asserted.includes(index) ? ASSERT_MARK + line : line)).join("\n");
@@ -1379,7 +1380,39 @@ function HighlightedCode({ code, file, linked, hints = [], asserted = [] }: { co
   const body = colored === null ? escapeHtmlText(marked) : linked ? linkifyHtml(colored, linked, t("source.goToDefinition")) : colored;
   const label = t("source.assertion");
   const drawn = body.replaceAll(ASSERT_MARK, `<span class="assert-mark" role="img" aria-label="${escapeHtmlText(label)}" title="${escapeHtmlText(label)}"></span>`).replace(new RegExp(`${HINT_MARK}([\\uE100-\\uF8FF])`, "g"), (_, mark: string) => `<span class="value-hint" data-value="${escapeHtmlText(hints[mark.charCodeAt(0) - HINT_BASE].value).replace(/"/g, "&quot;")}" aria-hidden="true"></span>`);
-  return html`<code dangerouslySetInnerHTML=${{ __html: drawn }} />`;
+  return html`<code dangerouslySetInnerHTML=${{ __html: dimmed.length > 0 ? dimLines(drawn, new Set(dimmed)) : drawn }} />`;
+}
+
+/**
+ * Wraps whole lines of highlighted markup in a dimming span. A highlight span can run over a line break, so each
+ * line closes what is open at its end and reopens it on the next, which keeps every wrapper properly nested.
+ */
+function dimLines(markup: string, dimmed: Set<number>): string {
+  const lines: string[] = [];
+  const open: string[] = [];
+  let current = "";
+  for (const token of markup.match(/<[^>]+>|\n|[^<\n]+/g) ?? []) {
+    if (token === "\n") {
+      lines.push(current + "</span>".repeat(open.length));
+      current = open.join("");
+    } else {
+      if (token.startsWith("</")) open.pop();
+      else if (token.startsWith("<")) open.push(token);
+      current += token;
+    }
+  }
+  lines.push(current + "</span>".repeat(open.length));
+  return lines.map((line, index) => (dimmed.has(index) ? `<span class="dim-line">${line}</span>` : line)).join("\n");
+}
+
+/** What of a snippet does not belong to its row: lines of other `when` branches, and a whole block that runs other rows */
+function narrowing(source: SourceSnippet, all: SourceSnippet[]): { lines: number[]; otherBlock: boolean } {
+  const row = source.rows?.[0];
+  const own = row?.arguments ?? [];
+  if (!row || own.length === 0) return { lines: [], otherBlock: false };
+  const lines = dimmedBranchLines(source.code, row.bodyParameter, own);
+  const flags = all.map((other) => (other.rows?.[0]?.arguments ? runsRow(other.code, other.rows[0].arguments) : undefined));
+  return { lines, otherBlock: runsRow(source.code, own) === false && flags.some((flag) => flag === true) };
 }
 
 /** Where the test body reads a property of its row (`case.password`), with the value the row gives it */
@@ -1675,7 +1708,7 @@ function CaseSources({ sources, lastRun }: { sources: SourceSnippet[]; lastRun?:
     ${sources.length === 0
       ? html`<p class="source-missing">${t("case.sourceMissing")}</p>`
       : sources.map(
-          (source) => html`<figure class="source-snippet" key=${`${source.file}:${source.startLine}`}>
+          (source) => html`<figure class=${narrowing(source, sources).otherBlock ? "source-snippet source-snippet-other" : "source-snippet"} key=${`${source.file}:${source.startLine}`}>
             <figcaption class=${source.title ? "source-head has-title" : "source-head"}>
               ${source.title ? html`<span class="source-title">${source.title}</span>` : null}
               <span class="source-path" title=${source.path}>${source.file}:${source.startLine}${source.endLine > source.startLine ? `–${source.endLine}` : ""}</span>
@@ -1696,6 +1729,8 @@ function CaseSources({ sources, lastRun }: { sources: SourceSnippet[]; lastRun?:
                   ${source.setup.map((block) => html`<pre key=${block.startLine}><${HighlightedCode} code=${block.code} file=${source.file} /></pre>${block.truncated ? html`<p class="source-truncated">${t("case.sourceTruncated")}</p>` : null}`)}
                 </details>`
               : null}
+            ${narrowing(source, sources).otherBlock ? html`<p class="source-narrowed">${t("source.otherBlock")}</p>` : null}
+            ${narrowing(source, sources).lines.length > 0 ? html`<p class="source-narrowed">${t("source.otherBranches")}</p>` : null}
             ${source.setup?.length || source.helpers?.length ? html`<p class="source-part">${t("source.test")}</p>` : null}
             ${source.containers?.length ? html`<div class="source-containers">${source.containers.flatMap((container, i) => [i > 0 ? " › " : null, html`<span key=${i} title=${"call" in container ? container.call : undefined}>${containerText(container)}</span>`])}</div>` : null}
             <pre
@@ -1711,7 +1746,7 @@ function CaseSources({ sources, lastRun }: { sources: SourceSnippet[]; lastRun?:
                   followFrom(name, source.path);
                 }
               }}
-            ><${HighlightedCode} code=${source.code} file=${source.file} hints=${valueHints(source)} asserted=${assertionLines(source.code)} linked=${(name: string, member: boolean) => (member || !localNames(source).has(name)) && followable(name, source.path, -1)} /></pre>
+            ><${HighlightedCode} code=${source.code} file=${source.file} hints=${valueHints(source)} asserted=${assertionLines(source.code)} dimmed=${narrowing(source, sources).lines} linked=${(name: string, member: boolean) => (member || !localNames(source).has(name)) && followable(name, source.path, -1)} /></pre>
             ${source.helpers ? html`<${CalledHelpers} helpers=${source.helpers} />` : null}
           </figure>`
         )}

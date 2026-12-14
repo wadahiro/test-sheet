@@ -275,6 +275,11 @@ test means), and a helper with no check in it is left out: the name in the body 
 viewer, where the assertion lines are marked too. A helper counts as holding a check if it, or a function it calls
 (two calls deep), asserts; one that only dispatches is shown with the functions it hands the check to.
 
+When the row's arguments are named, the code is read against them as text (nothing is evaluated): in
+`when (case.kind) { Kind.A -> … Kind.B -> … }` the branches for other values of the row are dimmed, and where
+several blocks run the same data, a block whose `.filter { it.kind == Kind.B }` names another value is dimmed when
+another block's filter matches. Dimmed code is still shown, since a wrong guess must not hide a real check.
+
 A data row longer than 16 lines (`--row-lines <n>` changes that, at least 4) is cut: it keeps the lines that open the
 element and, when the case ID is further down, the lines around it, with a line holding only `…` wherever lines are
 left out, so a long definition never reads as broken code. **View data row** opens the whole row.
