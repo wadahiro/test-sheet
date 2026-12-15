@@ -1162,6 +1162,33 @@ function PatternTable({ tc }: { tc: TestCase }) {
   </section>`;
 }
 
+const PLACE_FILES_SHOWN = 3;
+
+/**
+ * Where test code touches a case, as `file:line` places. A long path has no break in it and a case may be named in
+ * many places, so places are grouped by file, shown by file name with the path as a tooltip, and folded past a few files.
+ */
+function PlaceNote({ title, label, places }: { title: string; label: string; places: string[] }) {
+  const [all, setAll] = useState(false);
+  const files = new Map<string, string[]>();
+  for (const place of places) {
+    const at = place.lastIndexOf(":");
+    const file = at > 0 && /^\d+$/.test(place.slice(at + 1)) ? place.slice(0, at) : place;
+    files.set(file, [...(files.get(file) ?? []), at > 0 && file !== place ? place.slice(at + 1) : ""]);
+  }
+  const groups = [...files];
+  const shown = all ? groups : groups.slice(0, PLACE_FILES_SHOWN);
+  return html`<aside class="automation-note place-note">
+    <h5 class="eyebrow">${title}</h5>
+    <p>${label.replace(/[:：]\s*$/, "")}:
+    ${shown.map(([file, lines], i) => html`${i > 0 ? " · " : " "}<span class="place" key=${file} title=${file}>${file.split("/").at(-1)}${lines.some(Boolean) ? `:${lines.filter(Boolean).join(", ")}` : ""}</span>`)}
+    ${groups.length > PLACE_FILES_SHOWN
+      ? html` <button class="link-btn" onClick=${() => setAll(!all)}>${all ? t("place.fewer") : t("place.more", { n: groups.length - PLACE_FILES_SHOWN })}</button>`
+      : null}
+    </p>
+  </aside>`;
+}
+
 /**
  * Everything of a case below its heading. A row that already shows the tags passes `tags=${false}`
  * so they are not said twice.
@@ -1280,7 +1307,7 @@ function CaseBody({ tc, run, tags = true }: { tc: TestCase; run: CaseRun | null;
   // A replacement the page can link has its own block, so the line beside the tags would say it twice
   const note = tc.status === "superseded" && (tc.superseded_by?.length ?? 0) > 0 ? null : inactiveNote(tc);
   const shownTags = tags ? (tc.tags ?? []) : [];
-  const hasMeta = shownTags.length > 0 || !!tc.legacy_marker || !!note || !!tc.unexpectedSources || !!tc.mentionedIn;
+  const hasMeta = shownTags.length > 0 || !!tc.legacy_marker || !!note;
   const hasPreconditions = !!tc.preconditions && tc.preconditions.length > 0;
   return html`
     <div class="test-case-body">
@@ -1288,11 +1315,11 @@ function CaseBody({ tc, run, tags = true }: { tc: TestCase; run: CaseRun | null;
         ? html`<div class="test-case-meta">
             ${shownTags.map((tag) => html`<a class="tag-chip" key=${tag} href=${overviewTagHash(tag)} title=${t("case.tagLink")}>${tag}</a>`)}
             ${note ? html`<span class="inactive-note"><${LinkedText} text=${note} /></span>` : null}
-            ${tc.unexpectedSources ? html`<span class="inactive-note">${t("case.sourceUnexpected", { where: tc.unexpectedSources.join(", ") })}</span>` : null}
-            ${tc.mentionedIn ? html`<span class="inactive-note">${t("case.sourceMentioned", { where: tc.mentionedIn.join(", ") })}</span>` : null}
             ${tc.legacy_marker ? html`<span class="legacy-marker">${t("case.legacyMarker", { marker: tc.legacy_marker })}</span>` : null}
           </div>`
         : null}
+      ${tc.unexpectedSources ? html`<${PlaceNote} title=${t("case.sourceUnexpectedTitle")} label=${t("case.sourceUnexpected", { where: "" })} places=${tc.unexpectedSources} />` : null}
+      ${tc.mentionedIn ? html`<${PlaceNote} title=${t("case.sourceMentionedTitle")} label=${t("case.sourceMentioned", { where: "" })} places=${tc.mentionedIn} />` : null}
       ${hasPreconditions || tc.testDataHtml
         ? html`<div class="test-case-setup">
             ${hasPreconditions

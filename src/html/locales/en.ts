@@ -277,6 +277,10 @@ export const en = {
   "case.sourceOmitted.one": "… {n} more line not shown",
   "case.sourceOmitted.other": "… {n} more lines not shown",
   "case.sourceUnexpected": "Marked manual, but a test carries its ID: {where}",
+  "case.sourceUnexpectedTitle": "Test code found",
+  "case.sourceMentionedTitle": "Code comments",
+  "place.more": "+{n} more files",
+  "place.fewer": "show fewer",
   "case.sourceMentioned": "Mentioned in test code comments: {where}",
 
   // Steps and results

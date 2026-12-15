@@ -1952,6 +1952,7 @@ a.link-btn { text-decoration: none; }
 
 /* Spelled out rather than left to a tooltip, which touch and keyboard readers never see */
 .inactive-note { color: var(--fg-muted); }
+.place-note { min-width: 0; overflow-wrap: anywhere; }
 
 /*
  * A case's detail reads as a procedure sheet: each kind of content is a label in a left gutter beside a spine

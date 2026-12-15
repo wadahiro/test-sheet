@@ -266,6 +266,10 @@ export const ja: Record<MessageKey, string> = {
   "case.sourceOmitted.one": "… 残り {n} 行は非表示",
   "case.sourceOmitted.other": "… 残り {n} 行は非表示",
   "case.sourceUnexpected": "手動と記されていますが、この ID を持つテストがあります: {where}",
+  "case.sourceUnexpectedTitle": "見つかったテスト",
+  "case.sourceMentionedTitle": "コードのコメント",
+  "place.more": "ほか {n} ファイル",
+  "place.fewer": "畳む",
   "case.sourceMentioned": "テストコードのコメントで言及されています: {where}",
 
   "step.action": "操作",
